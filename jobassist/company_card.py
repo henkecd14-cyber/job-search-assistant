@@ -101,9 +101,9 @@ def _classify_source(item):
 
 
 def _remote_label(scope, n):
-    names = {"us": "Remote US", "global": "Remote (global)", "non_us": "Remote (non-US)", "onsite": "On-site", "unknown": "Location not listed"}
-    label = names.get(scope) or (scope or "Location not listed")
-    return f"{label} ({n} in your list)" if n else label
+    names = {"us": "Remote (US)", "global": "Remote (global)", "non_us": "Remote (outside US)", "onsite": "On-site", "unknown": "not stated"}
+    label = names.get(scope) or (scope or "not stated")
+    return f"{label}: {n} job{'s' if n != 1 else ''}" if n else label
 
 
 def build_company_card(conn, company: str, fixtures_dir: str | None = None) -> dict:
@@ -130,6 +130,8 @@ def build_company_card(conn, company: str, fixtures_dir: str | None = None) -> d
     links = [c for c in (_classify_source(s) for s in raw_sources) if c]
 
     website = _safe_url(profile.get("website"))
+    if website and any(b in website for b in ("dice.com", "wellfound.com", "linkedin.com", "efinancialcareers")):
+        website = None
     boards = ("dice.com", "wellfound.com", "linkedin.com/jobs", "news.ycombinator.com", "efinancialcareers")
     links = [l for l in links if not any(b in (l["url"] or "") for b in boards)]
     careers = next((l for l in links if l["kind"] == "careers"), None)
@@ -138,6 +140,12 @@ def build_company_card(conn, company: str, fixtures_dir: str | None = None) -> d
         careers = {"url": _safe_url(profile.get("careers_url"))}
     if _safe_url(profile.get("linkedin_url")):
         linkedin = {"url": _safe_url(profile.get("linkedin_url"))}
+    # Job-board pages are not the company's own careers or LinkedIn page.
+    board_li = re.compile(r"linkedin\.com/company/(dice|wellfound|angellist|linkedin|ycombinator|efinancialcareers)\b", re.I)
+    if careers and any(b in careers["url"] for b in boards):
+        careers = None
+    if linkedin and board_li.search(linkedin["url"]):
+        linkedin = None
     # Official site from profile or a non-special source
     if not website:
         for l in links:
@@ -190,7 +198,7 @@ def build_company_card(conn, company: str, fixtures_dir: str | None = None) -> d
     remote_policy = None
     if scopes:
         parts = [_remote_label(k, n) for k, n in sorted(scopes.items(), key=lambda kv: -kv[1])]
-        remote_policy = "From jobs in your list: " + "; ".join(parts)
+        remote_policy = "Your jobs here: " + " · ".join(parts)
     remote_policy = remote_policy or _txt(profile.get("remote_policy") or profile.get("remote"))
 
     contacts = []
