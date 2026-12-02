@@ -18,7 +18,7 @@ DEFAULT_UI_PREFS = {
         "pay": 120,
         "location": 120,
         "posted": 88,
-        "contacted": 130,
+        "contacted": 140,
         "email": 44,
         "apply": 44,
         "status": 88,
@@ -60,13 +60,19 @@ def _clean_widths(raw) -> dict:
         # mins match the table (fixed action cols stay at 44)
         lo = 44 if k in ("email", "apply", "fit") else 56
         if k == "title":
-            lo = 140
+            lo = 100
         elif k == "company":
-            lo = 90
+            lo = 80
         elif k == "fit":
             lo = 56
+        elif k == "pay":
+            lo = 72
+        elif k == "location":
+            lo = 64
+        elif k == "posted":
+            lo = 64
         elif k == "contacted":
-            lo = 88
+            lo = 118
         out[k] = max(lo, n)
     # keep any extra width keys a future client stored
     for k, v in raw.items():

@@ -27,12 +27,12 @@ export type ColDef = {
 
 export const TABLE_COLS: ColDef[] = [
   { id: "fit", label: "Fit", min: 56, def: 64, required: true, numeric: true, pinned: "left" },
-  { id: "company", label: "Company", min: 90, def: 150, required: true },
-  { id: "title", label: "Role", min: 140, def: 260, required: true },
-  { id: "pay", label: "Salary", min: 100, def: 120, numeric: true },
-  { id: "location", label: "Location", min: 90, def: 120 },
-  { id: "posted", label: "Posted", min: 72, def: 96, numeric: true },
-  { id: "contacted", label: "Contacted", min: 72, def: 140 },
+  { id: "company", label: "Company", min: 80, def: 150, required: true },
+  { id: "title", label: "Role", min: 100, def: 260, required: true },
+  { id: "pay", label: "Salary", min: 72, def: 120, numeric: true },
+  { id: "location", label: "Location", min: 64, def: 120 },
+  { id: "posted", label: "Posted", min: 64, def: 96, numeric: true },
+  { id: "contacted", label: "Contacted", min: 118, def: 140 },
   { id: "email", label: "Email", min: 44, def: 44, required: true, fixed: true, sortable: false },
   { id: "apply", label: "Apply", min: 44, def: 44, required: true, fixed: true, sortable: false },
   { id: "status", label: "Status", min: 72, def: 88 },
@@ -311,6 +311,7 @@ function layoutWidths(cols: ColDef[], widths: Record<ColId, number>, avail: numb
     if (c.id === "title") return 8;
     if (c.id === "company") return 7;
     if (c.id === "fit") return 6;
+    if (c.id === "contacted") return 5; // keep "Contacted" readable; shrink role/pay/location first
     return 0;
   };
   const order = [...flex].sort((a, b) => rank(a) - rank(b) || (next[b.id] - b.min) - (next[a.id] - a.min));
