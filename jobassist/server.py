@@ -14,6 +14,8 @@ from .db import connect, set_status, STATUSES, read_settings, write_settings, in
 from . import llm, tracing, pipeline
 from .glossary import family_of, glossary_payload
 from .normalize import norm_company
+from .contacts import contact_map, posting_url
+from .ui_prefs import read_ui_prefs, write_ui_prefs, DEFAULT_USER, merge_ui_prefs
 
 app = FastAPI(title="Job search assistant (local)")
 _run_lock = threading.Lock()
@@ -54,15 +56,18 @@ def _skill_tags(fit, n=3):
     return tags
 
 
-def _summary(r, staffing=None):
+def _summary(r, staffing=None, contacts=None):
     fit = r.get("fit") or {}
     rat = fit.get("rationale") or {}
     key = norm_company(r["company"] or "")
     is_staffing = None if not staffing or key not in staffing else staffing[key]
+    contact = (contacts or {}).get(r["id"]) or {}
     return {"id": r["id"], "title": r["title"], "company": r["company"], "location": r["location"], "remote_scope": r["remote_scope"],
             "employment": r["employment"], "pay_min": _num(r["pay_min"]), "pay_max": _num(r["pay_max"]), "pay_unit": r["pay_unit"],
             "track": r["track"], "filter_pass": r["filter_pass"], "fit_score": _num(r["fit_score"]), "sources": r["sources"],
-            "status": r.get("status"), "url": r["canonical_url"], "posted_at": str(r["posted_at"] or "")[:10],
+            "status": r.get("status"), "url": r["canonical_url"], "apply_url": posting_url(r["canonical_url"]),
+            "contact_email": contact.get("email"), "contact_name": contact.get("name"),
+            "posted_at": str(r["posted_at"] or "")[:10],
             "have": fit.get("have"), "partial": fit.get("partial"), "gap": fit.get("gap"), "verdict": rat.get("verdict"),
             "sent_to_me": (r.get("raw") or {}).get("sent_to_me", False),
             "flags": [f["msg"] for f in r["filter_flags"] if f["ok"] is not True],
@@ -158,7 +163,8 @@ def jobs(track: str | None = None, status: str | None = None, passed: int = 1, q
     rows = c.execute(f"""SELECT j.*, a.status, a.follow_up_on, a.follow_up_note FROM jobs j JOIN applications a ON a.job_id=j.id
                             WHERE {' AND '.join(where)} ORDER BY j.fit_score DESC NULLS LAST LIMIT %s""", (*args, limit)).fetchall()
     staffing = _staffing_map(c)
-    return [_summary(r, staffing) for r in rows]
+    contacts = contact_map(c, get_config().fixtures_dir)
+    return [_summary(r, staffing, contacts) for r in rows]
 
 
 @app.get("/api/jobs/{job_id:path}")
@@ -169,7 +175,7 @@ def job(job_id: str):
         raise HTTPException(404, "not found")
     hist = c.execute("SELECT from_status, to_status, actor, note, at FROM status_events WHERE job_id=%s ORDER BY at", (job_id,)).fetchall()
     sights = c.execute("SELECT source, source_id, url, seen_at FROM job_sightings WHERE job_id=%s ORDER BY seen_at", (job_id,)).fetchall()
-    out = _summary(r, _staffing_map(c))
+    out = _summary(r, _staffing_map(c), contact_map(c, get_config().fixtures_dir))
     from . import enhance
     recs = enhance.match_recruiters(c, r)
     out.update({"description": (r["description"] or "")[:9000], "fit": r["fit"], "filter_flags": r["filter_flags"], "note": r["note"],
@@ -527,3 +533,57 @@ def get_warnings(job_id: str):
     staffing = _staffing_map(c).get(norm_company(job["company"] or ""))
     return {"job_id": job_id, "warnings": friction.build_warnings(job, counts, rep.get("jobs"), staffing),
             "method": friction.METHOD}
+
+
+@app.get("/api/company-cards")
+def company_cards():
+    """Stored company facts plus job counts. Does not research or invent missing fields."""
+    c = _c()
+    profiles = {r["company_key"]: r for r in c.execute("SELECT company_key, display_name, profile FROM company_profiles").fetchall()}
+    rows = c.execute("SELECT company, count(*) AS n, max(fit_score) AS best FROM jobs GROUP BY company").fetchall()
+    by_name = {}
+    for r in rows:
+        name = r["company"] or ""
+        key = norm_company(name)
+        rec = {"name": name, "jobs": int(r["n"] or 0), "best_fit": (float(r["best"]) if r["best"] is not None else None)}
+        prof = profiles.get(key)
+        if prof:
+            rec["display_name"] = prof.get("display_name") or None
+            raw = prof.get("profile") or {}
+            if isinstance(raw, str):
+                import json as _json
+                raw = _json.loads(raw)
+            def _txt(*keys):
+                for k in keys:
+                    v = raw.get(k)
+                    if isinstance(v, str) and v.strip():
+                        return v.strip()
+                return None
+            rec["industry"] = _txt("industry")
+            rec["size"] = _txt("size")
+            rec["hq"] = _txt("hq")
+            rec["website"] = _txt("website")
+            rec["blurb"] = _txt("what_they_do", "blurb")
+        by_name[name] = rec
+    return {"companies": by_name}
+
+
+
+class UiPrefsIn(BaseModel):
+    prefs: dict | None = None
+    user_id: str | None = None
+    replace: bool = False
+
+
+@app.get("/api/ui-prefs")
+def get_ui_prefs(user_id: str | None = None):
+    """Return merged UI layout prefs for this user. Missing keys use code defaults."""
+    uid = (user_id or DEFAULT_USER).strip() or DEFAULT_USER
+    return read_ui_prefs(_c(), uid)
+
+
+@app.post("/api/ui-prefs")
+def post_ui_prefs(body: UiPrefsIn):
+    """Merge (or replace, if requested) UI prefs. Never drops unknown keys. Does not email or apply."""
+    uid = (body.user_id or DEFAULT_USER).strip() or DEFAULT_USER
+    return write_ui_prefs(_c(), body.prefs or {}, user_id=uid, replace=bool(body.replace))

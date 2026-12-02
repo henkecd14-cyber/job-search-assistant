@@ -79,6 +79,8 @@ def init_schema(conn):
     ensure_coach_tables(conn)
     from .usage import ensure_table
     ensure_table(conn)
+    from .ui_prefs import ensure_ui_prefs
+    ensure_ui_prefs(conn)
 
 
 def ensure_settings(conn):
@@ -97,6 +99,8 @@ def ensure_settings(conn):
     ensure_coach_tables(conn)
     from .usage import ensure_table
     ensure_table(conn)
+    from .ui_prefs import ensure_ui_prefs
+    ensure_ui_prefs(conn)
 
 
 def read_settings(conn):

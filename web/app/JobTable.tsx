@@ -1,14 +1,15 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent, type KeyboardEvent } from "react";
-import { ChevronDown, ChevronUp, Columns3 } from "lucide-react";
+import { ChevronDown, ChevronUp, Columns3, Mail, ExternalLink } from "lucide-react";
 import { FitBadge } from "./FitRing";
+import { CompanyHover, type CompanyCard } from "./CompanyHover";
 
 export const WIDTHS_KEY = "jobassist.colWidths";
 export const HIDDEN_KEY = "jobassist.colHidden";
 export const SORT_KEY = "jobassist.tableSort";
-export const COLS_ONCE = "jobassist.colDefaults.v2";
+export const COLS_ONCE = "jobassist.colDefaults.v3";
 
-export type ColId = "fit" | "title" | "company" | "pay" | "location" | "match" | "track" | "status";
+export type ColId = "company" | "title" | "fit" | "pay" | "location" | "posted" | "email" | "apply" | "status" | "match" | "track";
 export type SortDir = "asc" | "desc";
 export type SortState = { key: ColId; dir: SortDir };
 
@@ -19,21 +20,27 @@ export type ColDef = {
   def: number;
   required?: boolean;
   numeric?: boolean;
+  fixed?: boolean;
+  sortable?: boolean;
+  pinned?: "left";
 };
 
 export const TABLE_COLS: ColDef[] = [
-  { id: "fit", label: "Fit", min: 56, def: 64, required: true, numeric: true },
+  { id: "fit", label: "Fit", min: 56, def: 64, required: true, numeric: true, pinned: "left" },
+  { id: "company", label: "Company", min: 90, def: 150, required: true },
   { id: "title", label: "Role", min: 140, def: 260, required: true },
-  { id: "company", label: "Company", min: 90, def: 140 },
   { id: "pay", label: "Salary", min: 100, def: 120, numeric: true },
   { id: "location", label: "Location", min: 90, def: 120 },
+  { id: "posted", label: "Posted", min: 72, def: 88, numeric: true },
+  { id: "email", label: "Email", min: 44, def: 44, required: true, fixed: true, sortable: false },
+  { id: "apply", label: "Apply", min: 44, def: 44, required: true, fixed: true, sortable: false },
   { id: "status", label: "Status", min: 72, def: 88 },
   { id: "match", label: "Match", min: 64, def: 80, numeric: true },
   { id: "track", label: "Track", min: 56, def: 72 },
 ];
 
 /** Optional columns hidden until shown from the Columns menu. */
-export const DEFAULT_HIDDEN: ColId[] = ["match", "track"];
+export const DEFAULT_HIDDEN: ColId[] = ["status", "match", "track"];
 
 const DEFAULT_WIDTHS: Record<ColId, number> = Object.fromEntries(TABLE_COLS.map(c => [c.id, c.def])) as Record<ColId, number>;
 const DEFAULT_SORT: SortState = { key: "fit", dir: "desc" };
@@ -46,54 +53,86 @@ function readJson<T>(key: string, fallback: T): T {
   } catch { return fallback; }
 }
 
-export function useJobTablePrefs() {
-  const [widths, setWidths] = useState<Record<ColId, number>>(DEFAULT_WIDTHS);
-  const [hidden, setHidden] = useState<ColId[]>([]);
-  const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
-  const [ready, setReady] = useState(false);
+export type SyncedTablePrefs = {
+  widths: Record<ColId, number>;
+  hidden: ColId[];
+  sort: SortState;
+  ready: boolean;
+  onPatch: (partial: { widths?: Record<ColId, number>; hidden?: ColId[]; sort?: SortState }) => void;
+};
+
+export function useJobTablePrefs(sync?: SyncedTablePrefs) {
+  const [widthsLocal, setWidthsLocal] = useState<Record<ColId, number>>(DEFAULT_WIDTHS);
+  const [hiddenLocal, setHiddenLocal] = useState<ColId[]>([...DEFAULT_HIDDEN]);
+  const [sortLocal, setSortLocal] = useState<SortState>(DEFAULT_SORT);
+  const [readyLocal, setReadyLocal] = useState(false);
 
   useEffect(() => {
+    if (sync) return;
     const w = { ...DEFAULT_WIDTHS, ...readJson<Partial<Record<ColId, number>>>(WIDTHS_KEY, {}) };
     const cleaned: Record<ColId, number> = { ...DEFAULT_WIDTHS };
     for (const c of TABLE_COLS) {
       const n = Number(w[c.id]);
       cleaned[c.id] = Number.isFinite(n) ? Math.max(c.min, Math.round(n)) : c.def;
     }
-    setWidths(cleaned);
-    if (!localStorage.getItem(COLS_ONCE)) {
-      // One-time: adopt the quieter six-column default, even if a previous layout was saved.
-      localStorage.setItem(COLS_ONCE, "1");
-      setHidden([...DEFAULT_HIDDEN]);
-    } else {
-      const h = readJson<string[]>(HIDDEN_KEY, DEFAULT_HIDDEN).filter((id): id is ColId => TABLE_COLS.some(c => c.id === id && !c.required));
-      setHidden(h);
-    }
-    const s = readJson<SortState | null>(SORT_KEY, null);
-    if (s && TABLE_COLS.some(c => c.id === s.key) && (s.dir === "asc" || s.dir === "desc")) setSort(s);
-    setReady(true);
-  }, []);
+    setWidthsLocal(cleaned);
+    const h = readJson<string[]>(HIDDEN_KEY, DEFAULT_HIDDEN).filter((id): id is ColId => TABLE_COLS.some(c => c.id === id && !c.required));
+    setHiddenLocal(h);
+    const so = readJson<SortState | null>(SORT_KEY, null);
+    if (so && TABLE_COLS.some(c => c.id === so.key) && (so.dir === "asc" || so.dir === "desc")) setSortLocal(so);
+    setReadyLocal(true);
+  }, [sync]);
 
-  useEffect(() => { if (ready) localStorage.setItem(WIDTHS_KEY, JSON.stringify(widths)); }, [widths, ready]);
-  useEffect(() => { if (ready) localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden)); }, [hidden, ready]);
-  useEffect(() => { if (ready) localStorage.setItem(SORT_KEY, JSON.stringify(sort)); }, [sort, ready]);
+  useEffect(() => { if (!sync && readyLocal) localStorage.setItem(WIDTHS_KEY, JSON.stringify(widthsLocal)); }, [widthsLocal, readyLocal, sync]);
+  useEffect(() => { if (!sync && readyLocal) localStorage.setItem(HIDDEN_KEY, JSON.stringify(hiddenLocal)); }, [hiddenLocal, readyLocal, sync]);
+  useEffect(() => { if (!sync && readyLocal) localStorage.setItem(SORT_KEY, JSON.stringify(sortLocal)); }, [sortLocal, readyLocal, sync]);
 
-  const setWidth = (id: ColId, px: number) => {
+  const widths = sync ? { ...DEFAULT_WIDTHS, ...sync.widths } : widthsLocal;
+  const hidden = sync ? sync.hidden : hiddenLocal;
+  const sort = sync ? sync.sort : sortLocal;
+  const ready = sync ? sync.ready : readyLocal;
+
+  const setWidth = (id: ColId, px: number, visual?: Record<ColId, number>) => {
     const col = TABLE_COLS.find(c => c.id === id);
-    if (!col) return;
-    setWidths(p => ({ ...p, [id]: Math.max(col.min, Math.round(px)) }));
+    if (!col || col.fixed) return;
+    const next: Record<ColId, number> = { ...widths };
+    if (visual) {
+      for (const [k, v] of Object.entries(visual)) {
+        if (typeof v === "number" && Number.isFinite(v)) next[k as ColId] = v;
+      }
+    }
+    next[id] = Math.max(col.min, Math.round(px));
+    if (sync) sync.onPatch({ widths: next });
+    else setWidthsLocal(next);
   };
-  const resetWidths = () => setWidths({ ...DEFAULT_WIDTHS });
-  const resetHidden = () => setHidden([...DEFAULT_HIDDEN]);
+  const resetWidths = () => {
+    if (sync) sync.onPatch({ widths: { ...DEFAULT_WIDTHS } });
+    else setWidthsLocal({ ...DEFAULT_WIDTHS });
+  };
+  const resetHidden = () => {
+    if (sync) sync.onPatch({ hidden: [...DEFAULT_HIDDEN] });
+    else setHiddenLocal([...DEFAULT_HIDDEN]);
+  };
   const toggleCol = (id: ColId) => {
     const col = TABLE_COLS.find(c => c.id === id);
-    if (!col || col.required) return;
-    setHidden(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
+    if (!col || col.required || col.pinned) return;
+    const next = hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden, id];
+    if (sync) sync.onPatch({ hidden: next });
+    else setHiddenLocal(next);
+  };
+  const applySort = (next: SortState) => {
+    if (sync) sync.onPatch({ sort: next });
+    else setSortLocal(next);
   };
   const toggleSort = (id: ColId) => {
-    setSort(p => p.key === id ? { key: id, dir: p.dir === "desc" ? "asc" : "desc" } : { key: id, dir: TABLE_COLS.find(c => c.id === id)?.numeric ? "desc" : "asc" });
+    const col = TABLE_COLS.find(c => c.id === id);
+    if (col && col.sortable === false) return;
+    applySort(sort.key === id ? { key: id, dir: sort.dir === "desc" ? "asc" : "desc" } : { key: id, dir: col?.numeric ? "desc" : "asc" });
   };
-  const visible = TABLE_COLS.filter(c => !hidden.includes(c.id));
-  return { widths, hidden, sort, setWidth, resetWidths, resetHidden, toggleCol, toggleSort, setSort, visible, ready };
+  const pinned = TABLE_COLS.filter(c => c.pinned && !hidden.includes(c.id));
+  const rest = TABLE_COLS.filter(c => !c.pinned && !hidden.includes(c.id));
+  const visible = [...pinned, ...rest];
+  return { widths, hidden, sort, setWidth, resetWidths, resetHidden, toggleCol, toggleSort, setSort: applySort, visible, ready };
 }
 
 export type TablePrefs = ReturnType<typeof useJobTablePrefs>;
@@ -115,6 +154,28 @@ export function locationOf(j: any): string {
   return (j.location || "").trim() || "—";
 }
 
+/** Compact posted date from a real stored value only. Never invents a date. */
+export function postedOf(j: any): { label: string; sort: number | null; full: string } {
+  const raw = j?.posted_at;
+  if (raw == null || raw === "") return { label: "—", sort: null, full: "Posted date unknown" };
+  const s = String(raw).trim();
+  if (!s) return { label: "—", sort: null, full: "Posted date unknown" };
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (Number.isNaN(dt.getTime()) || dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d)
+      return { label: "—", sort: null, full: "Posted date unknown" };
+    const label = dt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    return { label, sort: Date.UTC(y, mo - 1, d), full: dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) };
+  }
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) return { label: "—", sort: null, full: "Posted date unknown" };
+  const label = dt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  const full = dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  return { label, sort: dt.getTime(), full };
+}
+
 function sortValue(j: any, key: ColId): string | number | null {
   if (key === "fit") return j.fit_score ?? null;
   if (key === "title") return j.title || "";
@@ -126,6 +187,7 @@ function sortValue(j: any, key: ColId): string | number | null {
     return (j.have ?? 0) / n;
   }
   if (key === "location") return locationOf(j);
+  if (key === "posted") return postedOf(j).sort;
   if (key === "track") return j.track || "";
   if (key === "status") return j.status || "new";
   return null;
@@ -186,7 +248,7 @@ export function ColumnMenu({ prefs }: { prefs: TablePrefs }) {
             return (
               <label key={c.id} className="col-menu-item" role="menuitemcheckbox" aria-checked={shown} data-testid={`col-toggle-${c.id}`}>
                 <input type="checkbox" checked={shown} disabled={!!c.required} onChange={() => prefs.toggleCol(c.id)} />
-                {c.label}{c.required ? " (required)" : ""}
+                {c.label}{c.pinned ? " (pinned)" : c.required ? " (required)" : ""}
               </label>
             );
           })}
@@ -199,17 +261,129 @@ export function ColumnMenu({ prefs }: { prefs: TablePrefs }) {
   );
 }
 
+
+function postingUrl(url?: string | null): string | null {
+  const u = (url || "").trim();
+  if (!/^https?:\/\//i.test(u)) return null;
+  try {
+    const p = new URL(u);
+    if (p.protocol !== "http:" && p.protocol !== "https:") return null;
+    const host = p.hostname.toLowerCase();
+    if (host === "mail.google.com" || host.endsWith(".mail.google.com")) return null;
+    return u;
+  } catch { return null; }
+}
+
+function mailtoHref(email: string, title?: string) {
+  const q = title ? `?subject=${encodeURIComponent(title)}` : "";
+  return `mailto:${email}${q}`;
+}
+
+function layoutWidths(cols: ColDef[], widths: Record<ColId, number>, avail: number, shrinkToFit = true) {
+  const next = {} as Record<ColId, number>;
+  let sum = 0;
+  const flex: ColDef[] = [];
+  for (const c of cols) {
+    next[c.id] = Math.max(c.min, widths[c.id] ?? c.def);
+    sum += next[c.id];
+    if (!c.fixed) flex.push(c);
+  }
+  if (!(avail > 0)) return next;
+  if (sum < avail) {
+    const grow = flex.find(c => c.id === "title") || flex[0];
+    if (grow) next[grow.id] += avail - sum;
+    return next;
+  }
+  if (!shrinkToFit) return next;
+  let overflow = sum - avail;
+  const rank = (c: ColDef) => {
+    if (c.fixed) return 99;
+    if (c.id === "title") return 8;
+    if (c.id === "company") return 7;
+    if (c.id === "fit") return 6;
+    return 0;
+  };
+  const order = [...flex].sort((a, b) => rank(a) - rank(b) || (next[b.id] - b.min) - (next[a.id] - a.min));
+  for (const c of order) {
+    if (overflow <= 0) break;
+    const take = Math.min(next[c.id] - c.min, overflow);
+    next[c.id] -= take;
+    overflow -= take;
+  }
+  return next;
+}
+
+
+function RowEmail({ job }: { job: any }) {
+  const email = typeof job.contact_email === "string" ? job.contact_email.trim() : "";
+  const name = (job.contact_name || "").trim();
+  if (!email || !email.includes("@")) {
+    return (
+      <button type="button" className="row-action" data-testid="btn-row-email" disabled title="No contact on file" aria-label="No contact on file">
+        <Mail size={14} aria-hidden />
+      </button>
+    );
+  }
+  const label = name ? `Email ${name}` : `Email ${email}`;
+  return (
+    <a className="row-action" data-testid="btn-row-email" href={mailtoHref(email, job.title)} title={label} aria-label={label}
+      onClick={e => e.stopPropagation()}>
+      <Mail size={14} aria-hidden />
+    </a>
+  );
+}
+
+function RowApply({ job }: { job: any }) {
+  const href = postingUrl(job.apply_url || job.url);
+  if (!href) {
+    return (
+      <button type="button" className="row-action" data-testid="btn-row-apply" disabled title="No application link on file" aria-label="No application link on file">
+        <ExternalLink size={14} aria-hidden />
+      </button>
+    );
+  }
+  return (
+    <a className="row-action" data-testid="btn-row-apply" href={href} target="_blank" rel="noopener noreferrer" title="Open application" aria-label={`Open application for ${job.title || "this job"}`}
+      onClick={e => e.stopPropagation()}>
+      <ExternalLink size={14} aria-hidden />
+    </a>
+  );
+}
+
 export function JobTable({
-  jobs, selectedId, onOpen, renderPay, prefs,
+  jobs, selectedId, onOpen, renderPay, prefs, companies, onViewCompany,
 }: {
   jobs: any[];
   selectedId?: string | null;
   onOpen: (id: string, focus?: boolean) => void;
   renderPay: (job: any) => ReactNode;
   prefs: TablePrefs;
+  companies?: Record<string, CompanyCard>;
+  onViewCompany?: (jobId: string) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: ColId; startX: number; startW: number } | null>(null);
+  const [availW, setAvailW] = useState(0);
+  const allowShrink = useRef(true);
+  const laid = layoutWidths(prefs.visible, prefs.widths, availW, allowShrink.current);
+
+  useEffect(() => {
+    const atDefault = TABLE_COLS.every(c => Math.abs((prefs.widths[c.id] ?? c.def) - c.def) <= 1);
+    if (atDefault) allowShrink.current = true;
+  }, [prefs.widths]);
+
+  const laidRef = useRef(laid);
+  laidRef.current = laid;
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => setAvailW(Math.floor(el.clientWidth));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const drag = useRef<{ id: ColId; startX: number; startW: number; startLaid: Record<ColId, number> } | null>(null);
   const [dragging, setDragging] = useState<ColId | null>(null);
   const rows = useMemo(() => sortJobs(jobs, prefs.sort), [jobs, prefs.sort]);
 
@@ -219,7 +393,7 @@ export function JobTable({
     const move = (e: globalThis.PointerEvent) => {
       if (!drag.current) return;
       const dx = e.clientX - drag.current.startX;
-      setWidthRef.current(drag.current.id, drag.current.startW + dx);
+      setWidthRef.current(drag.current.id, drag.current.startW + dx, drag.current.startLaid);
     };
     const up = () => { drag.current = null; setDragging(null); };
     window.addEventListener("pointermove", move);
@@ -237,14 +411,16 @@ export function JobTable({
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    drag.current = { id, startX: e.clientX, startW: prefs.widths[id] };
+    allowShrink.current = false;
+    drag.current = { id, startX: e.clientX, startW: laidRef.current[id] ?? prefs.widths[id], startLaid: { ...laidRef.current } };
     setDragging(id);
   };
 
   const onHandleKey = (id: ColId, e: KeyboardEvent<HTMLElement>) => {
     const step = e.shiftKey ? 24 : 8;
-    if (e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); prefs.setWidth(id, prefs.widths[id] + step); }
-    if (e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); prefs.setWidth(id, prefs.widths[id] - step); }
+    allowShrink.current = false;
+    if (e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); prefs.setWidth(id, (laidRef.current[id] ?? prefs.widths[id]) + step, laidRef.current); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); prefs.setWidth(id, (laidRef.current[id] ?? prefs.widths[id]) - step, laidRef.current); }
     if (e.key === "Home") { e.preventDefault(); e.stopPropagation(); const c = TABLE_COLS.find(x => x.id === id); if (c) prefs.setWidth(id, c.min); }
     if (e.key === "End") { e.preventDefault(); e.stopPropagation(); prefs.setWidth(id, Math.min(560, prefs.widths[id] * 1.5)); }
     if (e.key === "Enter" || e.key === " ") {
@@ -255,42 +431,52 @@ export function JobTable({
 
   const autoFit = (id: ColId) => {
     if (!wrapRef.current) return;
+    allowShrink.current = false;
     prefs.setWidth(id, measureAutoFit(wrapRef.current, id, TABLE_COLS.find(c => c.id === id)!.min));
   };
 
-  const total = prefs.visible.reduce((s, c) => s + prefs.widths[c.id], 0);
+  const total = prefs.visible.reduce((s, c) => s + laid[c.id], 0);
 
   const pretty = (st: string) => st.replaceAll("_", " ");
 
   return (
     <div className={`job-table-wrap ${dragging ? "is-resizing" : ""}`} ref={wrapRef} data-testid="job-table">
-      <table className="job-table" style={{ width: total, minWidth: total }} role="presentation">
+      <table className="job-table" style={{ width: "100%", minWidth: total }} role="presentation">
         <colgroup>
-          {prefs.visible.map(c => <col key={c.id} style={{ width: prefs.widths[c.id] }} data-col-id={c.id} />)}
+          {prefs.visible.map(c => <col key={c.id} style={{ width: laid[c.id] }} data-col-id={c.id} />)}
         </colgroup>
         <thead>
           <tr>
             {prefs.visible.map(c => {
               const active = prefs.sort.key === c.id;
+              const sortable = c.sortable !== false;
               return (
-                <th key={c.id} aria-sort={active ? (prefs.sort.dir === "asc" ? "ascending" : "descending") : "none"} data-col={c.id} data-full={c.label} style={{ width: prefs.widths[c.id] }}>
-                  <button type="button" className={`th-sort ${active ? "on" : ""}`} data-testid={`th-sort-${c.id}`} onClick={() => prefs.toggleSort(c.id)}>
-                    <span className="th-label">{c.label}</span>
-                    <span className="th-arrow" aria-hidden>{active ? (prefs.sort.dir === "asc" ? <ChevronUp size={12} /> : <ChevronDown size={12} />) : <ChevronDown size={12} className="th-arrow-idle" />}</span>
-                  </button>
-                  <span
-                    className={`col-resizer ${dragging === c.id ? "on" : ""}`}
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label={`Resize ${c.label} column. Arrow keys change the width, Enter auto-fits.`}
-                    aria-valuemin={c.min}
-                    aria-valuenow={prefs.widths[c.id]}
-                    tabIndex={0}
-                    data-testid={`col-resize-${c.id}`}
-                    onPointerDown={e => startDrag(c.id, e)}
-                    onDoubleClick={e => { e.preventDefault(); e.stopPropagation(); autoFit(c.id); }}
-                    onKeyDown={e => onHandleKey(c.id, e)}
-                  />
+                <th key={c.id} aria-sort={sortable ? (active ? (prefs.sort.dir === "asc" ? "ascending" : "descending") : "none") : undefined} data-col={c.id} data-full={c.label} style={{ width: laid[c.id] }} className={c.fixed ? "th-fixed" : c.pinned ? "th-pinned" : undefined}>
+                  {sortable ? (
+                    <button type="button" className={`th-sort ${active ? "on" : ""}`} data-testid={`th-sort-${c.id}`} onClick={() => prefs.toggleSort(c.id)}>
+                      <span className="th-label">{c.label}</span>
+                      <span className="th-arrow" aria-hidden>{active ? (prefs.sort.dir === "asc" ? <ChevronUp size={12} /> : <ChevronDown size={12} />) : <ChevronDown size={12} className="th-arrow-idle" />}</span>
+                    </button>
+                  ) : (
+                    <span className="th-sort th-static" data-testid={`th-${c.id}`}>
+                      <span className="th-label">{c.label}</span>
+                    </span>
+                  )}
+                  {!c.fixed && (
+                    <span
+                      className={`col-resizer ${dragging === c.id ? "on" : ""}`}
+                      role="separator"
+                      aria-orientation="vertical"
+                      aria-label={`Resize ${c.label} column. Arrow keys change the width, Enter auto-fits.`}
+                      aria-valuemin={c.min}
+                      aria-valuenow={prefs.widths[c.id]}
+                      tabIndex={0}
+                      data-testid={`col-resize-${c.id}`}
+                      onPointerDown={e => startDrag(c.id, e)}
+                      onDoubleClick={e => { e.preventDefault(); e.stopPropagation(); autoFit(c.id); }}
+                      onKeyDown={e => onHandleKey(c.id, e)}
+                    />
+                  )}
                 </th>
               );
             })}
@@ -304,12 +490,19 @@ export function JobTable({
             const cells: Record<ColId, { node: ReactNode; full: string }> = {
               fit: { node: <FitBadge score={j.fit_score || 0} size={24} animate={selected} playKey={selected ? j.id : `static:${j.id}`} />, full: String(j.fit_score ?? "") },
               title: { node: j.title, full: j.title },
-              company: { node: j.company, full: j.company },
+              company: { node: (
+                <CompanyHover company={j.company} card={companies?.[j.company]} onView={onViewCompany ? () => onViewCompany(j.id) : undefined}>
+                  {j.company}
+                </CompanyHover>
+              ), full: j.company },
               pay: { node: renderPay(j), full: "" },
               location: { node: locationOf(j), full: locationOf(j) },
+              posted: { node: postedOf(j).label, full: postedOf(j).full },
               match: { node: match, full: nTools ? `${j.have ?? 0} of ${nTools} tools match` : match },
               track: { node: j.track || "—", full: j.track ? `Track ${j.track}` : "—" },
               status: { node: pretty(j.status || "new"), full: pretty(j.status || "new") },
+              email: { node: <RowEmail job={j} />, full: j.contact_email ? `Email ${j.contact_name || j.contact_email}` : "No contact on file" },
+              apply: { node: <RowApply job={j} />, full: postingUrl(j.apply_url || j.url) ? "Open application" : "No application link on file" },
             };
             return (
               <tr
@@ -326,7 +519,10 @@ export function JobTable({
                 {prefs.visible.map(c => {
                   const cell = cells[c.id];
                   return (
-                    <td key={c.id} className={`td-${c.id}`} data-col={c.id} data-full={cell.full} title={cell.full || undefined}>
+                    <td key={c.id} className={`td-${c.id}${c.fixed ? " td-action" : ""}${c.pinned ? " td-pinned" : ""}`} data-col={c.id} data-full={cell.full} title={c.fixed ? undefined : (cell.full || undefined)}
+                      onClick={c.fixed ? (e => e.stopPropagation()) : undefined}
+                      onPointerDown={c.fixed ? (e => e.stopPropagation()) : undefined}
+                      onKeyDown={c.fixed ? (e => e.stopPropagation()) : undefined}>
                       <div className="td-clip">{cell.node}</div>
                     </td>
                   );

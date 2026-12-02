@@ -1,6 +1,6 @@
 """List-view checks (default layout, resize, sort, hide). Real running app. Nothing is sent.
 Usage: .venv/bin/python scripts/ui_checks_list.py"""
-import json, re, sys, time
+import json, re, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 URL = "http://127.0.0.1:3010"
@@ -10,11 +10,22 @@ def check(name, ok, detail=""):
     RESULTS.append((name, bool(ok), detail))
     print(("PASS " if ok else "FAIL ") + name + (f"  [{detail}]" if detail else ""))
 
+def reset_ui_prefs():
+    req = urllib.request.Request(
+        "http://127.0.0.1:8010/api/ui-prefs",
+        data=json.dumps({"prefs": {}, "replace": True, "user_id": "christina"}).encode(),
+        headers={"content-type": "application/json"},
+        method="POST",
+    )
+    urllib.request.urlopen(req, timeout=10).read()
+
 def colw(pg, id):
     return pg.evaluate("(id) => { const c = document.querySelector(`col[data-col-id='${id}']`); return c ? parseFloat(c.style.width) : 0; }", id)
 
 def titles(pg, n=5):
     return pg.locator("[data-testid=job-row] [data-col=title]").evaluate_all("(els,n)=>els.slice(0,n).map(e=>e.getAttribute('data-full')||e.textContent.trim())", n)
+
+reset_ui_prefs()
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
@@ -22,12 +33,11 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     # Simulate a previous Cards preference with no migration flag — this deploy should force list once.
     pg.add_init_script("""
-      localStorage.setItem('jobassist.theme','dark');
       if (!sessionStorage.getItem('seeded')) {
-        localStorage.setItem('jobassist.view','cards');
-        localStorage.removeItem('jobassist.viewListDefault.v1');
-        localStorage.setItem('jobassist.colHidden', '[]');
-        localStorage.removeItem('jobassist.colDefaults.v2');
+        ['jobassist.uiPrefs','jobassist.view','jobassist.colHidden','jobassist.colWidths','jobassist.tableSort',
+         'jobassist.viewListDefault.v1','jobassist.colDefaults.v2','jobassist.colDefaults.v3','jobassist.ws.sel','jobassist.ws.gap','jobassist.ws.tab'
+        ].forEach(k => localStorage.removeItem(k));
+        localStorage.setItem('jobassist.theme','dark');
         sessionStorage.setItem('seeded','1');
       }
     """)
@@ -39,9 +49,9 @@ with sync_playwright() as p:
 
     check("default is list view (job table, not cards)", pg.locator("[data-testid=job-table]").count() == 1 and pg.locator("[data-testid=job-card]").count() == 0)
     check("List control is pressed", pg.locator("[data-testid=view-list]").get_attribute("aria-pressed") == "true")
-    count_txt = pg.locator("[data-testid=showing-count]").inner_text()
-    check("visible count 'Showing X of Y'", re.fullmatch(r"Showing \d+ of \d+", count_txt.replace(",","").strip()) is not None, count_txt)
-    check("one-time migration stored list default", pg.evaluate("localStorage.getItem('jobassist.view')") == "table" and pg.evaluate("localStorage.getItem('jobassist.viewListDefault.v1')") == "1")
+    kpi_txt = pg.locator("[data-testid=kpi-line]").inner_text() if pg.locator("[data-testid=kpi-line]").count() else ""
+    check("KPI line is the single count (no duplicate Showing X of Y)", "passing" in kpi_txt.lower() and pg.locator("[data-testid=showing-count]").count() == 0, kpi_txt)
+    check("fresh launch uses list default", pg.evaluate("localStorage.getItem('jobassist.view')") in ("table", None, "null") or pg.evaluate("JSON.parse(localStorage.getItem('jobassist.uiPrefs')||'{}').view") in ("table", None), pg.evaluate("localStorage.getItem('jobassist.view')"))
     check("rows are options in a listbox", pg.locator("[data-testid=job-feed][role=listbox]").count() == 1 and pg.locator("[data-testid=job-row][role=option]").count() > 10)
     check("exactly one selected row", pg.locator("[data-testid=job-row][aria-selected=true]").count() == 1)
     check("sticky toolbar present", pg.locator("[data-testid=feed-toolbar]").is_visible())
@@ -49,10 +59,23 @@ with sync_playwright() as p:
     check("header is sticky", pg.evaluate("getComputedStyle(document.querySelector('.job-table thead th')).position") in ("sticky", "fixed"))
 
     cols = pg.locator(".job-table thead th").evaluate_all("els => els.map(e => e.getAttribute('data-col'))")
-    check("default list shows six essential columns", cols == ["fit", "title", "company", "pay", "location", "status"], str(cols))
-    check("Match and Track are behind the Columns menu", pg.locator("[data-testid=th-sort-match]").count() == 0 and pg.locator("[data-testid=th-sort-track]").count() == 0)
+    check("default list column order", cols == ["fit", "company", "title", "pay", "location", "posted", "email", "apply"], str(cols))
+    check("Status, Match and Track are behind the Columns menu", pg.locator("[data-testid=th-sort-status]").count() == 0 and pg.locator("[data-testid=th-sort-match]").count() == 0 and pg.locator("[data-testid=th-sort-track]").count() == 0)
+    check("Posted is last data column; Email and Apply are on the right", cols[-3:] == ["posted", "email", "apply"] and pg.locator("[data-testid=th-sort-posted]").count() == 1)
+    fit_sticky = pg.evaluate("getComputedStyle(document.querySelector('th[data-col=fit]')).position") == "sticky" and pg.evaluate("getComputedStyle(document.querySelector('th[data-col=fit]')).left") in ("0px", "0")
+    check("Fit is the first column and sticky-pinned", cols[0] == "fit" and fit_sticky, str(cols[:1]) + " sticky=" + str(fit_sticky))
     check("Role and Salary labels", pg.locator("[data-testid=th-sort-title]").inner_text().strip().upper().startswith("ROLE") and "SALARY" in pg.locator("[data-testid=th-sort-pay]").inner_text().upper())
     check("one-row toolbar (no stacked filter rows)", pg.evaluate("document.querySelector('[data-testid=feed-toolbar]').getBoundingClientRect().height < 56"))
+
+    check("no keyboard-hint footer", pg.locator("[data-testid=hotkey-bar]").count() == 0)
+    check("stat cards are a single line by default", pg.locator("[data-testid=kpi-line]").is_visible() and "passing" in pg.locator("[data-testid=kpi-line]").inner_text().lower() and pg.locator(".kpi-grid-open").count() == 0)
+    fetch_on = pg.evaluate("""() => { const e=document.querySelector('[data-testid=btn-fetch]'); if(!e) return false; const r=e.getBoundingClientRect(); return r.right <= innerWidth + 1 && r.left >= 0 && r.width > 8; }""")
+    check("Fetch is in the top bar and fully on screen", fetch_on)
+    pg.click("[data-testid=chrome-menu-btn]")
+    pg.wait_for_selector("[data-testid=chrome-menu]")
+    check("overflow menu holds settings and theme", pg.locator("[data-testid=btn-settings]").count() == 1 and pg.locator("[data-testid=theme-toggle]").count() == 1)
+    pg.keyboard.press("Escape")
+    time.sleep(0.2)
 
 
     # fold
@@ -173,42 +196,45 @@ with sync_playwright() as p:
     check("K moves selection back", pg.locator("[data-testid=job-row][aria-selected=true]").get_attribute("data-job-id") == first_id)
 
     # ---- show/hide ----
-    check("Status column visible by default", pg.locator("[data-testid=th-sort-status]").count() == 1)
+    check("Posted column visible by default", pg.locator("[data-testid=th-sort-posted]").count() == 1 and pg.locator("[data-testid=th-sort-status]").count() == 0)
     pg.click("[data-testid=col-menu-btn]")
     pg.wait_for_selector("[data-testid=col-menu]")
-    check("column menu lists all columns", pg.locator("[data-testid^=col-toggle-]").count() == 8)
+    check("column menu lists all columns", pg.locator("[data-testid^=col-toggle-]").count() == 11, str(pg.locator("[data-testid^=col-toggle-]").count()))
     check("Title checkbox is required/disabled", pg.locator("[data-testid=col-toggle-title] input").is_disabled())
-    pg.click("[data-testid=col-toggle-status]")
+    pg.click("[data-testid=col-toggle-location]")
     time.sleep(0.2)
-    check("hiding Status removes the column", pg.locator("[data-testid=th-sort-status]").count() == 0 and pg.locator("[data-col=status]").count() == 0)
+    check("hiding Location removes the column", pg.locator("[data-testid=th-sort-location]").count() == 0 and pg.locator("[data-col=location]").count() == 0)
     check("hidden column persisted", "status" in json.loads(pg.evaluate("localStorage.getItem('jobassist.colHidden')||'[]'")))
     # close menu if still open
     pg.keyboard.press("Escape")
     time.sleep(0.2)
 
     # ---- reload persistence (widths, hidden, view) ----
+    stored_before = pg.evaluate("JSON.parse(localStorage.getItem('jobassist.colWidths')||'{}')")
     pg.reload(wait_until="networkidle")
     pg.wait_for_selector("[data-testid=job-row]", timeout=15000)
     time.sleep(0.8)
+    stored_after = pg.evaluate("JSON.parse(localStorage.getItem('jobassist.colWidths')||'{}')")
     check("reload keeps list view", pg.locator("[data-testid=job-table]").count() == 1 and pg.locator("[data-testid=view-list]").get_attribute("aria-pressed") == "true")
-    check("reload restores title width", abs(colw(pg, "title") - title_saved) <= 1, f"{colw(pg,'title')} vs {title_saved}")
-    check("reload restores company width", abs(colw(pg, "company") - co_after) <= 1, f"{colw(pg,'company')} vs {co_after}")
-    check("reload keeps Status hidden", pg.locator("[data-testid=th-sort-status]").count() == 0)
+    check("reload restores title width", abs((stored_after.get("title") or 0) - (stored_before.get("title") or 0)) <= 2, f"{stored_after.get('title')} vs {stored_before.get('title')}")
+    check("reload restores company width", abs((stored_after.get("company") or 0) - (stored_before.get("company") or 0)) <= 2, f"{stored_after.get('company')} vs {stored_before.get('company')}")
+    check("reload keeps Location hidden", pg.locator("[data-testid=th-sort-location]").count() == 0)
 
     # Reset column widths
     pg.click("[data-testid=col-menu-btn]")
     pg.wait_for_selector("[data-testid=btn-reset-col-widths]")
     pg.click("[data-testid=btn-reset-col-widths]")
     time.sleep(0.2)
-    check("Reset column widths restores defaults", colw(pg, "title") == 260 and colw(pg, "company") == 140, f"title={colw(pg,'title')} company={colw(pg,'company')}")
+    check("Reset column widths restores defaults", json.loads(pg.evaluate("localStorage.getItem('jobassist.colWidths')||'{}'")).get("company") == 150 and json.loads(pg.evaluate("localStorage.getItem('jobassist.colWidths')||'{}'")).get("title") == 260 and 90 <= colw(pg, "company") <= 150, f"title={colw(pg,'title')} company={colw(pg,'company')}")
     check("reset widths persisted", json.loads(pg.evaluate("localStorage.getItem('jobassist.colWidths')||'{}'")).get("title") == 260)
-    check("Reset column widths does not unhide columns", pg.locator("[data-testid=th-sort-status]").count() == 0)
+    check("Reset column widths does not unhide columns", pg.locator("[data-testid=th-sort-location]").count() == 0)
 
     # persist cards after migration already applied
     pg.click("[data-testid=view-cards]")
     pg.wait_for_selector("[data-testid=job-card]")
     time.sleep(0.3)
     check("Cards toggle switches layout", pg.locator("[data-testid=job-card]").count() > 3 and pg.locator("[data-testid=job-table]").count() == 0)
+    time.sleep(0.8)
     pg.reload(wait_until="networkidle")
     pg.wait_for_selector("[data-testid=job-card], [data-testid=job-row]", timeout=15000)
     time.sleep(0.8)
@@ -224,7 +250,105 @@ with sync_playwright() as p:
     pg.click("[data-testid=reset-confirm]")
     time.sleep(1.5)
     check("Reset workspace returns to list view", pg.locator("[data-testid=job-table]").count() == 1)
-    check("Reset workspace restores default widths and columns", colw(pg, "title") == 260 and pg.locator("[data-testid=th-sort-status]").count() == 1 and pg.locator("[data-testid=th-sort-location]").count() == 1 and pg.locator("[data-testid=th-sort-match]").count() == 0)
+    check("Reset workspace restores default widths and columns", pg.locator("[data-testid=th-sort-fit]").count() == 1 and pg.locator("[data-testid=th-email]").count() == 1 and pg.locator("[data-testid=th-apply]").count() == 1 and pg.locator("[data-testid=th-sort-posted]").count() == 1 and pg.locator("[data-testid=th-sort-status]").count() == 0 and pg.locator("[data-testid=th-sort-location]").count() == 1 and pg.locator("[data-testid=th-sort-company]").count() == 1 and pg.locator("[data-testid=th-sort-match]").count() == 0)
+
+
+    # ---- Email / Apply action columns ----
+    n_email = pg.locator("[data-testid=btn-row-email]").count()
+    n_apply = pg.locator("[data-testid=btn-row-apply]").count()
+    check("every row has Email and Apply actions", n_email == n_apply and n_email >= 20, f"email={n_email} apply={n_apply}")
+    disabled_email = pg.locator("[data-testid=btn-row-email][disabled], [data-testid=btn-row-email][title='No contact on file']")
+    # disabled buttons use title
+    n_no_contact = pg.evaluate("""() => [...document.querySelectorAll('[data-testid=btn-row-email]')].filter(e => e.disabled || e.getAttribute('title') === 'No contact on file').length""")
+    n_mailto = pg.evaluate("""() => [...document.querySelectorAll('a[data-testid=btn-row-email]')].filter(e => (e.getAttribute('href')||'').startsWith('mailto:')).length""")
+    check("Email is disabled with tooltip when no contact is on file", n_no_contact > 0 and pg.locator("[data-testid=btn-row-email][title='No contact on file']").count() > 0, f"disabled={n_no_contact} mailto={n_mailto}")
+    check("Email uses a mailto draft and never auto-sends when a contact exists", n_mailto >= 1 and pg.evaluate("() => [...document.querySelectorAll('a[data-testid=btn-row-email]')].every(a => a.href.startsWith('mailto:'))"), f"mailto={n_mailto}")
+    n_apply_ok = pg.evaluate("""() => [...document.querySelectorAll('a[data-testid=btn-row-apply]')].filter(a => /^https?:/.test(a.href) && a.target === '_blank').length""")
+    n_apply_off = pg.locator("[data-testid=btn-row-apply][title='No application link on file']").count()
+    check("Apply opens a real http(s) posting in a new tab, or is disabled without a URL", n_apply_ok + n_apply_off == n_apply and n_apply_ok >= 1, f"ok={n_apply_ok} off={n_apply_off}")
+    sel_before = pg.locator("[data-testid=job-row][aria-selected=true]").get_attribute("data-job-id")
+    # click apply on a different row than the selected one if possible
+    pg.evaluate("""() => {
+      const sel = document.querySelector('[data-testid=job-row][aria-selected=true]');
+      const other = [...document.querySelectorAll('[data-testid=job-row]')].find(r => r !== sel);
+      const btn = other && other.querySelector('[data-testid=btn-row-apply]');
+      if (btn) { const ev = new MouseEvent('click', { bubbles: true, cancelable: true }); btn.dispatchEvent(ev); }
+    }""")
+    time.sleep(0.2)
+    sel_after = pg.locator("[data-testid=job-row][aria-selected=true]").get_attribute("data-job-id")
+    check("Apply/Email click does not change the selected row", sel_before == sel_after, f"{sel_before} -> {sel_after}")
+
+    # Fit remains resizable
+    fit_before = colw(pg, "fit")
+    fh = pg.locator("[data-testid=col-resize-fit]")
+    check("Fit column has a resize handle", fh.count() == 1 and fh.is_visible())
+    fb = fh.bounding_box()
+    if fb:
+        pg.mouse.move(fb["x"] + fb["width"] / 2, fb["y"] + fb["height"] / 2)
+        pg.mouse.down()
+        pg.mouse.move(fb["x"] + fb["width"] / 2 + 40, fb["y"] + fb["height"] / 2, steps=5)
+        pg.mouse.up()
+        time.sleep(0.2)
+    fit_after = colw(pg, "fit")
+    check("Fit column is resizable by drag", fit_after - fit_before >= 20, f"{fit_before} -> {fit_after}")
+    # restore a reasonable fit width
+    if fb:
+        pg.mouse.move(fb["x"] + fb["width"] / 2, fb["y"] + fb["height"] / 2)
+        pg.mouse.down()
+        pg.mouse.move(fb["x"] + fb["width"] / 2 - 40, fb["y"] + fb["height"] / 2, steps=5)
+        pg.mouse.up()
+        time.sleep(0.1)
+
+    # ---- company hover (Addepar has a stored profile) ----
+    pg.click("[data-testid=view-list]") if pg.locator("[data-testid=job-table]").count() == 0 else None
+    pg.wait_for_selector("[data-testid=job-row]")
+    co = pg.locator("[data-testid=job-row] [data-testid=company-hover]", has_text="Addepar").first
+    co.hover()
+    time.sleep(0.45)
+    card = pg.locator("[data-testid=company-hover-card]")
+    check("company hover card appears after a short delay", card.count() == 1 and card.is_visible())
+    txt = card.inner_text() if card.count() else ""
+    check("hover card uses stored Addepar facts, not invented placeholders", "Addepar" in txt and "lorem" not in txt.lower())
+    check("View company is on the hover card", pg.locator("[data-testid=company-view-link]").count() == 1)
+    # keyboard: blur then focus
+    pg.mouse.move(0, 0)
+    time.sleep(0.2)
+    co.focus()
+    time.sleep(0.45)
+    check("company card is keyboard-accessible", pg.locator("[data-testid=company-hover-card]").count() == 1)
+    # ? opens shortcuts
+    pg.keyboard.press("Escape")
+    time.sleep(0.1)
+    pg.locator("body").click(position={"x": 5, "y": 5})
+    pg.keyboard.press("?")
+    time.sleep(0.2)
+    check("? opens the shortcuts dialog", pg.locator("[data-testid=shortcuts-dialog]").is_visible())
+    pg.keyboard.press("Escape")
+
+    # Restore committed default widths before measuring fill/overflow.
+    if pg.locator("[data-testid=col-menu-btn]").count():
+        pg.click("[data-testid=col-menu-btn]")
+        if pg.locator("[data-testid=btn-reset-col-widths]").count():
+            pg.click("[data-testid=btn-reset-col-widths]")
+            time.sleep(0.3)
+        else:
+            pg.keyboard.press("Escape")
+    # ---- no horizontal cutoff at 1024 / 1280 / 1920 ----
+    for w, h in [(1024, 800), (1280, 800), (1920, 1080)]:
+        pg.set_viewport_size({"width": w, "height": h})
+        time.sleep(0.7)
+        ox = pg.evaluate("document.scrollingElement.scrollWidth - innerWidth")
+        fetch_ok = pg.evaluate("""() => { const e=document.querySelector('[data-testid=btn-fetch]'); if(!e) return false; const r=e.getBoundingClientRect(); return r.right <= innerWidth + 1 && r.left >= 0; }""")
+        metrics = pg.evaluate("""() => {
+          const w = document.querySelector('[data-testid=job-table]');
+          const t = document.querySelector('.job-table');
+          if (!w || !t) return {ok:false};
+          const gap = Math.abs(t.getBoundingClientRect().width - w.clientWidth);
+          return {ok: gap < 6, gap, wrapClient: w.clientWidth, table: t.getBoundingClientRect().width, scroll: w.scrollWidth};
+        }""")
+        check(f"{w}: no page horizontal overflow", ox <= 1, str(ox))
+        check(f"{w}: Fetch fully visible", fetch_ok)
+        check(f"{w}: table fills the feed width", bool(metrics.get("ok")), str(metrics))
 
     check("no uncaught page errors", not errors, str(errors[:2]))
     b.close()

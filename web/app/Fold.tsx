@@ -1,10 +1,10 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
 /** Collapsible section. Closed by default so the summary stays first. */
 export function Fold({
-  title, children, testId, defaultOpen = false, badge, summary,
+  title, children, testId, defaultOpen = false, badge, summary, forceOpen = false,
 }: {
   title: string;
   children: ReactNode;
@@ -12,8 +12,10 @@ export function Fold({
   defaultOpen?: boolean;
   badge?: ReactNode;
   summary?: ReactNode;
+  forceOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
   const id = testId ? `${testId}-body` : undefined;
   return (
     <div className="fold" data-testid={testId}>

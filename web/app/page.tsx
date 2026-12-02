@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   BookOpen, Bookmark, BookmarkCheck, Clock, CloudDownload, Database, Download, Funnel, Gauge,
   Inbox, Info, ListChecks, Menu, Moon, PauseCircle, PanelLeft, Radar,
-  RefreshCw, ScanSearch, Search, Settings as SettingsIcon, SlidersHorizontal,
+  MoreHorizontal, RefreshCw, ScanSearch, Search, Settings as SettingsIcon, SlidersHorizontal,
   Sun, X, Zap,
 } from "lucide-react";
 import { GlossaryPanel, SkillChip, TitleHover, type Glossary } from "./Glossary";
@@ -15,7 +15,8 @@ import { OutreachStudio } from "./OutreachStudio";
 import { AiUsage } from "./AiUsage";
 import { TimelineTab } from "./Timeline";
 import { WarningsTab } from "./Warnings";
-import { JobTable, ColumnMenu, useJobTablePrefs, sortJobs, WIDTHS_KEY, HIDDEN_KEY, SORT_KEY, locationOf } from "./JobTable";
+import { JobTable, ColumnMenu, useJobTablePrefs, sortJobs, WIDTHS_KEY, HIDDEN_KEY, SORT_KEY, locationOf, type ColId, type SortState } from "./JobTable";
+import { useUiPrefs, DEFAULT_UI_PREFS, type UiPrefs } from "./uiPrefs";
 import { Fold } from "./Fold";
 
 type Job = {
@@ -26,6 +27,7 @@ type Job = {
   watchlist_boost?: number | null; watchlist_term?: string | null;
   pay_estimate?: number | null; pay_estimate_n?: number | null; follow_up_on?: string | null; title_family?: string;
   skills?: string[]; gap_skills?: string[]; is_staffing?: boolean | null; n_tools?: number | null;
+  contact_email?: string | null; contact_name?: string | null; apply_url?: string | null;
 };
 type Detail = Job & { description: string; fit: any; filter_flags: any[]; history: any[]; sightings: any[];
   follow_up_note?: string | null; recruiters?: any[] };
@@ -247,13 +249,26 @@ export default function Page() {
   const [announce, setAnnounce] = useState("");
   const [showReset, setShowReset] = useState(false);
   const [moreFilters, setMoreFilters] = useState(false);
+  const [chromeMenu, setChromeMenu] = useState(false);
+  const [showKeys, setShowKeys] = useState(false);
+  const [showKpis, setShowKpis] = useState(false);
+  const [focusCompany, setFocusCompany] = useState(false);
+  const [companyCards, setCompanyCards] = useState<Record<string, any>>({});
   const [wsKey, setWsKey] = useState(0);
   const restoreSel = useRef<string | null>(null);
-  const tablePrefs = useJobTablePrefs();
+  const ui = useUiPrefs();
+  const tablePrefs = useJobTablePrefs({
+    widths: { ...DEFAULT_UI_PREFS.widths, ...ui.prefs.widths } as Record<ColId, number>,
+    hidden: (ui.prefs.hidden || []).filter((id): id is ColId => true) as ColId[],
+    sort: ui.prefs.sort as SortState,
+    ready: ui.ready,
+    onPatch: partial => ui.patch(partial),
+  });
   const selRef = useRef<Detail | null>(null);
   const jobsRef = useRef<Job[]>([]);
   const fRef = useRef({ gap: "" } as { gap: string });
   const viewRef = useRef<ViewMode>("table");
+  const urlReady = useRef<Record<string, boolean> | null>(null);
   const sortRef = useRef(tablePrefs.sort);
   const navRef = useRef<NavId>("feed");
   selRef.current = sel;
@@ -277,6 +292,7 @@ export default function Page() {
     try {
       const [h, js, st, gp, gl] = await Promise.all([api("health"), api(`jobs?${qs}`), api("settings"), api("gaps"), api("glossary")]);
       setHealth(h); setJobs(js); setSettings(st); setGaps(gp); setGlossary(gl); if (!form) setForm(st);
+      api("company-cards").then(d => setCompanyCards(d.companies || {})).catch(() => {});
       setLoadError("");
       const cur = selRef.current;
       const list: Job[] = js;
@@ -338,14 +354,10 @@ export default function Page() {
     const gq = sp.get("gq");
     if (gq) { setShowGlossary(true); setGlossQ(gq); }
     const tb = sp.get("tab");
-    const lsTab = localStorage.getItem(LS.tab) || "";
     if (tb && TAB_ALIASES[tb]) setTab(TAB_ALIASES[tb]);
-    else if (lsTab && TAB_ALIASES[lsTab]) setTab(TAB_ALIASES[lsTab]);
     const gap = sp.get("gap");
-    const lsGap = localStorage.getItem(LS.gap) || "";
     if (gap) setF(prev => ({ ...prev, gap }));
-    else if (sp.get("nogap") !== "1" && lsGap) setF(prev => ({ ...prev, gap: lsGap }));
-    restoreSel.current = sp.get("job") || localStorage.getItem(LS.sel);
+    restoreSel.current = sp.get("job") || restoreSel.current;
     if (sp.get("how") === "1") setShowHow(true);
     if (sp.get("notes") === "1") setShowNotes(true);
     if (sp.get("review") === "1") setShowReview(true);
@@ -353,37 +365,65 @@ export default function Page() {
     const viewParam = sp.get("view");
     if (viewParam === "table" || viewParam === "list") setView("table");
     else if (viewParam === "cards") setView("cards");
-    else if (!localStorage.getItem(VIEW_ONCE)) {
-      // One-time reset of a saved Cards preference so this deploy opens in list view.
-      localStorage.setItem(VIEW_ONCE, "1");
-      localStorage.setItem(VIEW_KEY, "table");
-      setView("table");
-    } else {
-      const savedView = localStorage.getItem(VIEW_KEY);
-      if (savedView === "cards" || savedView === "table") setView(savedView);
-      else setView("table");
-    }
-    const savedTheme = localStorage.getItem("jobassist.theme");
     const themeParam = sp.get("theme");
-    const startDark = themeParam === "dark" || (themeParam !== "light" && savedTheme === "dark");
-    if (startDark) { setDark(true); document.documentElement.classList.add("dark"); }
-    else { setDark(false); document.documentElement.classList.remove("dark"); }
+    if (themeParam === "dark" || themeParam === "light") {
+      const startDark = themeParam === "dark";
+      setDark(startDark);
+      document.documentElement.classList.toggle("dark", startDark);
+    }
     if (sp.get("matrix") === "1") { setShowMatrix(true); setNav("gaps"); }
     else if (sp.get("matrix") === "0") setShowMatrix(false);
-    else if (localStorage.getItem("jobassist.matrixOpen") === "1") { setShowMatrix(true); setNav("gaps"); }
-    else setShowMatrix(false);
     if (sp.get("sidebar") === "0") setSidebarCollapsed(true);
     else if (sp.get("sidebar") === "1") setSidebarCollapsed(false);
-    else if (localStorage.getItem("jobassist.sidebarCollapsed") === "0") setSidebarCollapsed(false);
-    else setSidebarCollapsed(true);
-    setHydrated(true);
+    // URL-only bootstrap; saved prefs are applied once ui-prefs is ready.
+    urlReady.current = { view: !!(viewParam), theme: themeParam === "dark" || themeParam === "light", sidebar: sp.get("sidebar") === "0" || sp.get("sidebar") === "1", tab: !!(tb && TAB_ALIASES[tb]), gap: !!gap, job: !!sp.get("job"), nav: sp.get("matrix") === "1" };
   }, []);
 
-  // Persist workspace state (selected job, gap filter, inspector tab)
-  useEffect(() => { if (hydrated) localStorage.setItem(LS.tab, tab); }, [tab, hydrated]);
-  useEffect(() => { if (hydrated) { if (f.gap) localStorage.setItem(LS.gap, f.gap); else localStorage.removeItem(LS.gap); } }, [f.gap, hydrated]);
-  useEffect(() => { if (hydrated && sel?.id) localStorage.setItem(LS.sel, sel.id); }, [sel?.id, hydrated]);
-  useEffect(() => { if (hydrated) localStorage.setItem(VIEW_KEY, view); }, [view, hydrated]);
+  // Apply server (or cached) UI prefs once. URL params already applied win.
+  useEffect(() => {
+    if (!ui.ready) return;
+    const pr = ui.prefs;
+    const skip = urlReady.current || { view: false, theme: false, sidebar: false, tab: false, gap: false, job: false, nav: false };
+    if (!skip.view && (pr.view === "cards" || pr.view === "table")) setView(pr.view);
+    if (!skip.theme) {
+      const startDark = pr.theme !== "light";
+      setDark(startDark);
+      document.documentElement.classList.toggle("dark", startDark);
+    }
+    if (!skip.sidebar) setSidebarCollapsed(!!pr.sidebarCollapsed);
+    if (!skip.tab && pr.tab && TAB_ALIASES[pr.tab]) setTab(TAB_ALIASES[pr.tab]);
+    if (!skip.nav && (pr.nav === "feed" || pr.nav === "queue" || pr.nav === "gaps" || pr.nav === "saved")) {
+      setNav(pr.nav);
+      if (pr.nav === "gaps") setShowMatrix(true);
+    }
+    setF(prev => ({ ...DEFAULT_UI_PREFS.filters, ...pr.filters, ...(skip.gap ? { gap: prev.gap } : {}) }));
+    if (!skip.job && !restoreSel.current && pr.sel) restoreSel.current = pr.sel;
+    setHydrated(true);
+  }, [ui.ready]);
+
+  // Persist workspace tweaks to the server-backed store (localStorage is the cache).
+  useEffect(() => {
+    if (!hydrated || !ui.ready) return;
+    ui.patch({
+      view,
+      filters: f,
+      theme: dark ? "dark" : "light",
+      sidebarCollapsed,
+      tab,
+      nav,
+      sel: sel?.id || null,
+    });
+  }, [view, f, dark, sidebarCollapsed, tab, nav, sel?.id, hydrated, ui.ready]);
+  useEffect(() => {
+    if (!chromeMenu) return;
+    const on = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (t && !t.closest("[data-testid=chrome-menu], [data-testid=chrome-menu-btn], [data-testid=quality-notes]")) setChromeMenu(false);
+    };
+    document.addEventListener("mousedown", on);
+    return () => document.removeEventListener("mousedown", on);
+  }, [chromeMenu]);
+
   // Screen-reader announcement on selection
   useEffect(() => { if (sel) setAnnounce(`${sel.company} selected. Fit score ${fit1(sel.fit_score)}.`); }, [sel?.id]);
 
@@ -403,6 +443,8 @@ export default function Page() {
         if (showNotes) { setShowNotes(false); return; }
         if (showReset) { setShowReset(false); return; }
         if (moreFilters) { setMoreFilters(false); return; }
+        if (chromeMenu) { setChromeMenu(false); return; }
+        if (showKeys) { setShowKeys(false); return; }
         if (typing) { (t as HTMLElement).blur(); return; }
         // First Esc closes the inspector; the next one clears the active gap filter.
         if (inspectorOpen && selRef.current) { setInspectorOpen(false); return; }
@@ -411,6 +453,7 @@ export default function Page() {
       }
       if (showSearch || showReset) return;
       if (typing || showSettings || showGlossary) return;
+      if (e.key === "?" || (e.shiftKey && e.key === "/")) { e.preventDefault(); setShowKeys(v => !v); setChromeMenu(false); return; }
       const onRow = !!t?.closest?.('[data-testid="job-card"], [data-testid="job-row"]');
       const onResize = !!t?.closest?.('.col-resizer, [role="separator"]');
       if (e.key === "Enter" && onRow) {
@@ -441,7 +484,7 @@ export default function Page() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [run, showSettings, showGlossary, showSearch, showHow, showNotes, showReset, moreFilters, inspectorOpen, nav, jobs, sel]);
+  }, [run, showSettings, showGlossary, showSearch, showHow, showNotes, showReset, moreFilters, chromeMenu, showKeys, inspectorOpen, nav, jobs, sel]);
 
   const visibleList = () => {
     let list = jobsRef.current;
@@ -499,27 +542,21 @@ export default function Page() {
     const next = !dark;
     setDark(next);
     document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("jobassist.theme", next ? "dark" : "light");
   };
 
-  const toggleSidebar = () => {
-    setSidebarCollapsed(v => {
-      const next = !v;
-      localStorage.setItem("jobassist.sidebarCollapsed", next ? "1" : "0");
-      return next;
-    });
-  };
+  const toggleSidebar = () => setSidebarCollapsed(v => !v);
   const setGap = (skill: string) => setF(prev => ({ ...prev, gap: prev.gap === skill ? "" : skill }));
   const resetWorkspace = () => {
-    WS_KEYS.forEach(k => localStorage.removeItem(k));
+    const next = { ...DEFAULT_UI_PREFS, theme: ui.prefs.theme, sidebarCollapsed: ui.prefs.sidebarCollapsed };
+    ui.replaceWith(next);
+    ["jobassist.warnExpanded", "jobassist.timeline", "jobassist.ws.gap"].forEach(k => localStorage.removeItem(k));
     setShowReset(false);
-    setF({ track: "", status: "", source: "", q: "", passed: "1", gap: "", employer: "" });
+    setF({ ...DEFAULT_UI_PREFS.filters });
     setTab("overview"); setNav("feed"); setView("table"); setInspectorOpen(true); setOpenCard(null);
-    tablePrefs.resetWidths(); tablePrefs.resetHidden(); tablePrefs.setSort({ key: "fit", dir: "desc" });
     setWsKey(k => k + 1);
     restoreSel.current = null;
     setSel(null);
-    setAnnounce("Workspace reset. Saved selection, filters and open warnings were cleared on this device.");
+    setAnnounce("Workspace reset. Saved selection, filters and layout were cleared. Jobs and account settings were not changed.");
   };
   const resetFilters = () => { setF({ track: "", status: "", source: "", q: "", passed: "1", gap: "", employer: "" }); setNav("feed"); };
 
@@ -590,33 +627,22 @@ export default function Page() {
         </div>
         <nav className="nav-list" aria-label="Workspace views">
           {([
-            { id: "feed" as NavId, label: "Triage Feed", icon: <Inbox size={16} />, badge: loading ? "–" : (kpis.passing ?? health?.passed ?? "–") },
-            { id: "queue" as NavId, label: "Review Queue", icon: <ListChecks size={16} />, badge: loading ? "–" : (run?.review?.shortlist?.length ?? kpis.awaiting ?? 0) },
-            { id: "gaps" as NavId, label: "Skill Gap Matrix", icon: <Radar size={16} />, badge: loading ? "–" : (gaps?.gaps?.length ?? 0) },
-            { id: "saved" as NavId, label: "Saved Roles", icon: <BookmarkCheck size={16} />, badge: loading ? "–" : (kpis.interested ?? 0) },
+            { id: "feed" as NavId, label: "Ranked Feed", icon: <Inbox size={16} /> },
+            { id: "queue" as NavId, label: "Queue", icon: <ListChecks size={16} /> },
+            { id: "gaps" as NavId, label: "Skill gaps", icon: <Radar size={16} /> },
+            { id: "saved" as NavId, label: "Saved", icon: <BookmarkCheck size={16} /> },
           ]).map(item => (
             <button key={item.id} type="button" className={`nav-item ${nav === item.id ? "on" : ""}`} data-testid={`nav-${item.id}`} title={item.label} onClick={() => goNav(item.id)}>
               <span className="nav-item-left">{item.icon}<span>{item.label}</span></span>
-              <span className="nav-badge">{item.badge}</span>
             </button>
           ))}
-          <button type="button" className="nav-item" data-testid="nav-config" title="Settings (⌘,)" onClick={() => setShowSettings(true)}>
-            <span className="nav-item-left"><SettingsIcon size={16} /><span>Settings</span></span>
-            <span className="kbd nav-badge">⌘,</span>
-          </button>
         </nav>
         <div className="sidebar-footer">
-          <button type="button" className="nav-item" title="Glossary" onClick={() => setShowGlossary(true)}><BookOpen size={16} /><span>Glossary</span></button>
-          <button type="button" className="nav-item" title="How this works" data-testid="btn-how" onClick={() => setShowHow(v => !v)}><Info size={16} /><span>How this works</span></button>
-          <div className="sidebar-profile" title="Alex Rivera">
-            <span className="avatar-monogram">CHR</span>
-            {!sidebarCollapsed && (
-              <div className="sidebar-profile-meta">
-                <div className="profile-name">Alex Rivera</div>
-                <div className="profile-tracks">{s ? `${trackShort(s)}${s.remote_only ? " · Remote US" : ""}` : "Local only"}</div>
-              </div>
-            )}
-          </div>
+          {sidebarCollapsed && (
+            <div className="sidebar-profile" title="Alex Rivera">
+              <span className="avatar-monogram">CHR</span>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -628,50 +654,61 @@ export default function Page() {
             onChange={v => goNav(v as NavId)}
             options={[{ value: "feed", label: "Ranked Feed" }, { value: "queue", label: "Queue" }]}
           />
-          <button type="button" className="btn ghost" data-testid="btn-search" onClick={() => setShowSearch(true)}>
-            <Search size={14} /> Search <span className="kbd">⌘K</span>
-          </button>
-          {s && (
-            <Tip text={filterLabel(s)}>
-              <span className="filter-summary" data-testid="filter-summary" title={filterLabel(s)}>{filterChipLabel(s)}</span>
-            </Tip>
-          )}
           <div className="topnav-actions ml-auto flex items-center gap-2">
-            <div className={`sync-chip ${health?.last_run && !health.last_run.finished ? "warn" : ""}`} data-testid="sync-status">
-              <RefreshCw size={12} />
-              {lastAt ? `Last run ${lastAt}` : "No runs yet"}
-              <button type="button" className="btn ghost" style={{ height: 22, padding: "0 6px", fontSize: 11 }} disabled={!!busy} onClick={() => startRun("live")} title="Retry fetch">Retry</button>
-            </div>
-            <div className="relative">
-              <button type="button" className="quality-pill" data-testid="btn-quality" onClick={() => setShowNotes(v => !v)}>
-                <Zap size={12} /> {quality?.no_pay_passing ?? "–"} unlisted salary
+            <Tip text="Fetch new postings from connected sources, then pause for your review. Never applies.">
+              <button type="button" className="btn primary" data-testid="btn-fetch" disabled={!!busy} onClick={() => startRun("live")}>Fetch</button>
+            </Tip>
+            <div className="more-wrap">
+              <button type="button" className="icon-btn" data-testid="chrome-menu-btn" aria-label="More actions" aria-haspopup="menu" aria-expanded={chromeMenu} onClick={() => setChromeMenu(v => !v)}>
+                <MoreHorizontal size={16} />
               </button>
-              {showNotes && quality && (
-                <div className="notes-pop" data-testid="quality-notes" role="dialog" aria-label="Data quality notes">
-                  <div className="bar-row">
-                    <b className="text-sm">Data quality</b>
-                    <button type="button" className="icon-btn ml-auto" aria-label="Close notes" onClick={() => setShowNotes(false)}><X size={14} /></button>
+              {chromeMenu && (
+                <div className="more-menu chrome-menu" role="menu" data-testid="chrome-menu">
+                  {s && (
+                    <button type="button" className="col-menu-item" data-testid="filter-summary" title={filterLabel(s)} onClick={() => { setChromeMenu(false); setShowSettings(true); }}>
+                      {filterChipLabel(s)}
+                    </button>
+                  )}
+                  <div className={`col-menu-item sync-line ${health?.last_run && !health.last_run.finished ? "warn" : ""}`} data-testid="sync-status">
+                    <span>{lastAt ? `Last run ${lastAt}` : "No runs yet"}</span>
+                    <button type="button" className="btn ghost" disabled={!!busy} onClick={() => { setChromeMenu(false); startRun("live"); }}>Retry</button>
                   </div>
-                  <div className="space-y-2">
-                    <div>{quality.track_b_note}</div>
-                    <div>{quality.pay_note}</div>
-                    <div>{quality.ranking_note}</div>
-                  </div>
+                  <button type="button" className="col-menu-item" data-testid="btn-quality" onClick={() => { setShowNotes(v => !v); }}>
+                    {quality?.no_pay_passing ?? "–"} unlisted salary
+                  </button>
+                  {showNotes && quality && (
+                    <div className="notes-pop in-menu" data-testid="quality-notes" role="dialog" aria-label="Data quality notes">
+                      <div className="space-y-2">
+                        <div>{quality.track_b_note}</div>
+                        <div>{quality.pay_note}</div>
+                        <div>{quality.ranking_note}</div>
+                      </div>
+                    </div>
+                  )}
+                  <button type="button" className="col-menu-item" data-testid="theme-toggle" onClick={toggleTheme}>
+                    {dark ? "Light theme" : "Dark theme"}
+                  </button>
+                  <button type="button" className="col-menu-item" data-testid="btn-settings" onClick={() => { setChromeMenu(false); setShowSettings(true); }}>
+                    Settings
+                  </button>
+                  <button type="button" className="col-menu-item" data-testid="btn-search" onClick={() => { setChromeMenu(false); setShowSearch(true); }}>
+                    Jump to job
+                  </button>
+                  <button type="button" className="col-menu-item" onClick={() => { setChromeMenu(false); setShowGlossary(true); }}>
+                    Glossary
+                  </button>
+                  <button type="button" className="col-menu-item" data-testid="btn-how" onClick={() => { setChromeMenu(false); setShowHow(true); }}>
+                    How this works
+                  </button>
+                  <button type="button" className="col-menu-item" disabled={!!busy} onClick={() => { setChromeMenu(false); startRun("fixture"); }}>
+                    Re-score saved jobs
+                  </button>
+                  <button type="button" className="col-menu-item" data-testid="btn-shortcuts" onClick={() => { setChromeMenu(false); setShowKeys(true); }}>
+                    Keyboard shortcuts
+                  </button>
                 </div>
               )}
             </div>
-            <Tip text="Switch between light and dark. Light is the default.">
-              <button type="button" className="icon-btn" aria-label="Toggle theme" onClick={toggleTheme}>{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
-            </Tip>
-            <Tip text="Change pay floor, remote preference, tracks, and the company watchlist. Shortcut ⌘,">
-              <button type="button" className="btn ghost" data-testid="btn-settings" onClick={() => setShowSettings(true)}><SettingsIcon size={14} /> Settings</button>
-            </Tip>
-            <Tip text="Re-score jobs already saved on this box. Does not fetch the live web.">
-              <button type="button" className="btn" disabled={!!busy} onClick={() => startRun("fixture")}>Re-score</button>
-            </Tip>
-            <Tip text="Fetch new postings from connected sources, then pause for your review. Never applies.">
-              <button type="button" className="btn primary" disabled={!!busy} onClick={() => startRun("live")}>Fetch new jobs</button>
-            </Tip>
           </div>
         </header>
 
@@ -695,43 +732,30 @@ export default function Page() {
           {flash && <div className="banner slim mt-3" role="status">{flash}<button className="ml-auto btn ghost" onClick={() => setFlash("")}>Dismiss</button></div>}
           {loadError && <div className="banner slim mt-3" data-testid="error-state" role="alert" style={{ color: "var(--rose)" }}>{loadError}</div>}
 
-          <div className="kpi-grid" data-testid="kpi-strip">
-            <Tip text={quality?.new_today_note || "Job listings stored from connected sources. No 7-day comparison is shown because there is no prior-day history yet."} className="kpi-card-tip">
-              <div className="kpi-card" data-testid="kpi-scanned">
-                <div className="kpi-top"><span className="kpi-label">Scanned</span><ScanSearch size={14} /></div>
-                <div className="kpi-value-row">
-                  <span className="kpi-val">{loading ? "–" : (kpis.scanned ?? health?.jobs ?? "–")}</span>
-                  <span className="kpi-delta">{quality?.new_today_note ? "First day of records" : ""}</span>
+          <div className="kpi-line" data-testid="kpi-strip">
+            <button type="button" className="kpi-line-btn" data-testid="kpi-line" aria-expanded={showKpis} onClick={() => setShowKpis(v => !v)}>
+              {loading ? "Loading…" : `${kpis.passing ?? "–"} of ${kpis.scanned ?? health?.jobs ?? "–"} passing · ${gaps?.jobs ?? "–"} high-fit`}
+            </button>
+            {showKpis && (
+              <div className="kpi-grid kpi-grid-open">
+                <div className="kpi-card" data-testid="kpi-scanned">
+                  <div className="kpi-top"><span className="kpi-label">Scanned</span></div>
+                  <div className="kpi-value-row"><span className="kpi-val">{kpis.scanned ?? health?.jobs ?? "–"}</span></div>
+                </div>
+                <div className="kpi-card" data-testid="kpi-passing">
+                  <div className="kpi-top"><span className="kpi-label">Passing</span></div>
+                  <div className="kpi-value-row"><span className="kpi-val">{kpis.passing ?? "–"}</span></div>
+                </div>
+                <div className="kpi-card">
+                  <div className="kpi-top"><span className="kpi-label">High-fit</span></div>
+                  <div className="kpi-value-row"><span className="kpi-val">{gaps?.jobs ?? "–"}</span></div>
+                </div>
+                <div className="kpi-card">
+                  <div className="kpi-top"><span className="kpi-label">Queue</span></div>
+                  <div className="kpi-value-row"><span className="kpi-val">{run?.review?.shortlist?.length ?? kpis.awaiting ?? 0}</span></div>
                 </div>
               </div>
-            </Tip>
-            <Tip text={s ? `Roles meeting ${filterLabel(s)}. High-fit means fit ≥ ${gaps?.min_score ?? 70} (the gap-tracker set).` : "Roles meeting your remote, pay, and track rules."} className="kpi-card-tip">
-              <div className="kpi-card" data-testid="kpi-passing">
-                <div className="kpi-top"><span className="kpi-label">Passing filters</span><Funnel size={14} /></div>
-                <div className="kpi-value-row">
-                  <span className="kpi-val">{loading ? "–" : (kpis.passing ?? health?.passed ?? "–")}</span>
-                  <span className="kpi-delta sky">{gaps?.jobs != null ? `${gaps.jobs} high-fit (≥${gaps.min_score ?? 70})` : ""}</span>
-                </div>
-              </div>
-            </Tip>
-            <Tip text="Roles you marked Interested — ready for your outreach, never sent for you." className="kpi-card-tip">
-              <div className="kpi-card" data-testid="kpi-interested">
-                <div className="kpi-top"><span className="kpi-label">Shortlisted</span><Bookmark size={14} /></div>
-                <div className="kpi-value-row">
-                  <span className="kpi-val">{loading ? "–" : (kpis.interested ?? 0)}</span>
-                  <span className="kpi-delta">Ready for outreach</span>
-                </div>
-              </div>
-            </Tip>
-            <Tip text={run?.review ? "In the review queue of a paused run." : "New or sent to you, not yet decided."} className="kpi-card-tip">
-              <div className="kpi-card" data-testid="kpi-awaiting">
-                <div className="kpi-top"><span className="kpi-label">Review Queue</span><Clock size={14} /></div>
-                <div className="kpi-value-row">
-                  <span className="kpi-val">{loading ? "–" : (run?.review?.shortlist?.length ?? kpis.awaiting ?? 0)}</span>
-                  <span className="kpi-delta warning">{run?.review ? "Paused run" : "Not yet decided"}</span>
-                </div>
-              </div>
-            </Tip>
+            )}
           </div>
 
           {run?.review && (
@@ -766,9 +790,6 @@ export default function Page() {
                 <input type="search" className="feed-search" data-testid="feed-search" placeholder="Search title, company, or skills"
                   value={f.q} onChange={e => setF({ ...f, q: e.target.value })} aria-label="Search jobs" />
               </label>
-              <div className="feed-count-text" data-testid="showing-count" aria-live="polite">
-                Showing {visibleJobs.length} of {kpis.passing ?? "–"}
-              </div>
               {view === "table" && <ColumnMenu prefs={tablePrefs} />}
               <div className="more-wrap">
                 <button type="button" className={`btn ghost ${moreFilters ? "on" : ""}`} data-testid="more-filters-btn"
@@ -817,7 +838,7 @@ export default function Page() {
                         <Download size={14} /> Export CSV
                       </button>
                       <button type="button" className="btn ghost" data-testid="btn-reset-filters" onClick={resetFilters} title="Clear track, employer, status, source, and gap filters. Settings (pay, remote) stay as saved.">Reset</button>
-                      <button type="button" className="btn ghost" data-testid="btn-reset-workspace" onClick={() => setShowReset(true)} title="Forget the saved job, gap filter, inspector tab, open warnings, timeline filters, view, and column widths on this device.">Reset workspace</button>
+                      <button type="button" className="btn ghost" data-testid="btn-reset-workspace" onClick={() => setShowReset(true)} title="Restore the default list layout and clear saved filters and selection, including the server-saved copy.">Reset workspace</button>
                     </div>
                     <div className="filter-row gap-row" data-testid="gap-strip">
                       <span className="gap-ribbon-label shrink-0">Top gaps across {gaps?.jobs ?? "–"} high-fit roles</span>
@@ -845,7 +866,7 @@ export default function Page() {
 
           {nav === "gaps" && (
             <section className="mx-4 mb-3" data-testid="gap-matrix-view">
-              <p className="feed-count-text">Counts are from jobs already in this database (high-fit, score ≥ {gaps?.min_score ?? 70}, n={gaps?.jobs ?? "–"}). Actions come from the gap tracker. This is not a generated to-do list, and nothing is sent for you.</p>
+              <p className="feed-count-text">High-fit roles in this database (score ≥ {gaps?.min_score ?? 70}, n={gaps?.jobs ?? "–"}).</p>
               <div className="matrix-grid" data-testid="gap-matrix">
                 {(gaps?.gaps || []).map((g: any) => (
                   <div key={g.skill} className={`matrix-card ${f.gap === g.skill ? "sel" : ""}`} data-testid={`gap-row-${g.skill}`}>
@@ -864,12 +885,6 @@ export default function Page() {
 
           {nav !== "gaps" && <div className={`layout-md ${inspectorOpen && sel ? "" : "solo"}`}>
             <section className="feed-col">
-              <div className="feed-header-row">
-                <div className="feed-count-text">
-                  {nav === "queue" ? "Review Queue" : nav === "saved" ? "Saved Roles" : "Ranked Feed"}
-                  {f.gap ? ` · Filtered by missing skill: ${shortSkill(f.gap)}` : ""}
-                </div>
-              </div>
 
               {loading && <div className="space-y-2" data-testid="skeleton">{[0,1,2].map(i => <div key={i} className="skel" style={{ height: 88 }} />)}</div>}
               {!loading && !visibleJobs.length && (
@@ -900,23 +915,16 @@ export default function Page() {
                             {j.company}
                             {remote ? ` · ${remote}` : ""}
                             {posted ? ` · ${posted}` : ""}
-                            {j.is_staffing === true ? " · Staffing Agency" : j.is_staffing === false ? " · Direct Employer" : ""}
+                            {j.is_staffing === true ? <span data-testid="card-staffing"> · Staffing Agency</span> : j.is_staffing === false ? " · Direct Employer" : ""}
                           </div>
                           <div className="card-quiet-meta">
                             {nTools ? `${j.have ?? 0} of ${nTools} tools` : ""}
                             {(j.gap ?? 0) > 0 ? `${nTools ? " · " : ""}${j.gap} gap${j.gap === 1 ? "" : "s"}` : ""}
-                            {j.is_staffing === true ? <span data-testid="card-staffing"> · Staffing</span> : j.is_staffing === false ? " · Direct" : ""}
                             {j.on_watchlist ? " · Watchlist" : ""}
                           </div>
                         </div>
                         <div className="pay-cell">
                           <PayChip job={j} />
-                          <div className="meta mt-1">{nTools ? `${j.have ?? 0} of ${nTools} tools match` : p.kind === "listed" ? "" : ""}</div>
-                        </div>
-                        <div className="actions">
-                          <span className="chip" title="Shortlist"><span className="kbd">S</span> Shortlist</span>
-                          <span className="chip" title="Skip"><span className="kbd">X</span> Pass</span>
-                          <span className="chip" title="Inspector"><span className="kbd">Space</span> Inspect</span>
                         </div>
                       </button>
                     );
@@ -928,7 +936,7 @@ export default function Page() {
                 <JobTable jobs={visibleJobs} selectedId={sel?.id} onOpen={open} renderPay={j => {
                   const p = payRange(j);
                   return <span className="td-salary" title={p.kind === "estimate" ? (p.extra || p.text) : (p.full || p.text)}>{p.text}{p.kind === "estimate" ? " est." : ""}</span>;
-                }} prefs={tablePrefs} />
+                }} prefs={tablePrefs} companies={companyCards} onViewCompany={(id: string) => { setFocusCompany(true); setTab("overview"); open(id, true); }} />
               )}
             </section>
 
@@ -962,7 +970,6 @@ export default function Page() {
                   {sel.url && <a className="btn ghost" href={sel.url} target="_blank" rel="noreferrer">Open posting ↗</a>}
                 </div>
                 <div className="mb-3">
-                  <div className="small muted mb-1">Status — only you can change this. S shortlists, X skips.</div>
                   <StatusSeg testId="status-seg" value={sel.status || "new"} onChange={v => setStatus(sel.id, v)} />
                 </div>
                 {(sel.status === "applied" || sel.status === "interview" || sel.status === "offer" || sel.follow_up_on) && (
@@ -988,7 +995,7 @@ export default function Page() {
                         </Tip>
                       ))}
                     </div>
-                    <Fold title="Company" testId="fold-company" summary={<span className="small muted">{sel.company}</span>}>
+                    <Fold title="Company" testId="fold-company" forceOpen={focusCompany} summary={<span className="small muted">{sel.company}</span>}>
                       <CoachPanel jobId={sel.id} glossary={glossary} coach={coach} busy={coachBusy} onGenerate={generateCoach} openCard={openCard} only="company" />
                     </Fold>
                     <Fold title="The role" testId="fold-role">
@@ -996,7 +1003,7 @@ export default function Page() {
                     </Fold>
                     {!!(sel.recruiters || []).length && (
                       <Fold title="Matched recruiter mail" testId="fold-recruiters" badge={<span className="fold-badge">{sel.recruiters!.length}</span>}>
-                        <p className="small muted">Read-only snapshot from your saved Dice emails. Nothing is sent.</p>
+                        <p className="small muted">Saved mail, read-only.</p>
                         <ul className="small">{sel.recruiters!.map((r: any, i: number) => <li key={i}>{r.subject || r.from || r.snippet || JSON.stringify(r)}</li>)}</ul>
                       </Fold>
                     )}
@@ -1016,7 +1023,7 @@ export default function Page() {
                     <CoachPanel jobId={sel.id} glossary={glossary} coach={coach} busy={coachBusy} onGenerate={generateCoach} openCard={openCard} only="interview" />
                     {!!(coach?.brief?.brief?.fit?.gaps || []).length && (
                       <Fold title="Bridging the gaps" testId="fold-gaps" badge={<span className="fold-badge">{coach.brief.brief.fit.gaps.length}</span>}>
-                        <p className="small muted">Suggestions for tools this posting wants that are not yet on your resume. These are study notes, not applications.</p>
+                        
                         <ul className="gap-advice">
                           {coach.brief.brief.fit.gaps.map((g: any) => (
                             <li key={g.skill}><SkillChip name={g.skill} glossary={glossary} className="chip gaps" /> <span className="small">{g.how_to_address}</span></li>
@@ -1052,7 +1059,7 @@ export default function Page() {
         <div className="ws-dialog-back" data-testid="reset-dialog-back" onClick={e => { if (e.target === e.currentTarget) setShowReset(false); }}>
           <div className="ws-dialog" role="alertdialog" aria-modal="true" aria-labelledby="ws-reset-h" aria-describedby="ws-reset-p" data-testid="reset-dialog">
             <h3 id="ws-reset-h">Reset workspace?</h3>
-            <p id="ws-reset-p">This forgets the saved job selection, gap filter, inspector tab, open warning cards, timeline filters, list or cards preference, and column widths on this device. Your jobs, statuses and settings are not changed.</p>
+            <p id="ws-reset-p">This restores the default list layout (pinned Fit, widths, hidden columns, list view), clears the saved job, gap filter, and inspector tab, and writes those defaults to the server so they apply on the next launch. Your jobs, statuses, and fetch settings are not changed.</p>
             <div className="row">
               <button type="button" className="btn ghost" autoFocus data-testid="reset-cancel" onClick={() => setShowReset(false)}>Cancel</button>
               <button type="button" className="btn primary" data-testid="reset-confirm" onClick={resetWorkspace}>Reset workspace</button>
@@ -1099,7 +1106,7 @@ export default function Page() {
               <h2 id="settings-title" className="m-0 text-base font-medium">Settings</h2>
               <button type="button" className="icon-btn ml-auto" aria-label="Close settings" onClick={() => setShowSettings(false)}><X size={16} /></button>
             </div>
-            <p className="small muted">These filters apply on the next fetch. Use Re-filter now to apply them to jobs already saved, without fetching again. The assistant never applies or emails anyone. Shortcut ⌘,.</p>
+            <p className="small muted">Used on the next fetch. Re-filter now applies them to jobs already saved. Nothing is emailed or submitted.</p>
             <div className="settings-grid mt-3">
               <label>Minimum salary (annual)
                 <input type="text" inputMode="numeric" value={form.min_annual.toLocaleString("en-US")}
@@ -1144,7 +1151,7 @@ export default function Page() {
               </Tip>
             </div>
             {digestMsg && <div className="small muted mt-2">{digestMsg}</div>}
-            {s && <div className="small muted mt-2">Current: {filterLabel(s)}. Watchlist: {(s.watchlist || []).join(", ") || "none"}.</div>}
+            
             <AiUsage />
           </div>
         </div>
@@ -1158,14 +1165,25 @@ export default function Page() {
         </div>
       )}
 
-      <div className="hotkey-bar" data-testid="hotkey-bar" aria-label="Keyboard shortcuts">
-        <span><kbd className="kbd">j</kbd> <kbd className="kbd">k</kbd> <kbd className="kbd">↓</kbd> <kbd className="kbd">↑</kbd> Navigate</span>
-        <span><kbd className="kbd">S</kbd> Shortlist</span>
-        <span><kbd className="kbd">X</kbd> Pass</span>
-        <span><kbd className="kbd">Space</kbd> Inspect</span>
-        <span><kbd className="kbd">⌘K</kbd> Search</span>
-        <span><kbd className="kbd">Esc</kbd> Dismiss</span>
-      </div>
+      {showKeys && (
+        <div className="ws-dialog-back" data-testid="shortcuts-back" onClick={e => { if (e.target === e.currentTarget) setShowKeys(false); }}>
+          <div className="ws-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-h" data-testid="shortcuts-dialog">
+            <h3 id="shortcuts-h">Keyboard shortcuts</h3>
+            <ul className="shortcuts-list">
+              <li><kbd className="kbd">j</kbd> <kbd className="kbd">k</kbd> or arrows — move selection</li>
+              <li><kbd className="kbd">Enter</kbd> — open the focused row</li>
+              <li><kbd className="kbd">S</kbd> — shortlist</li>
+              <li><kbd className="kbd">X</kbd> — pass</li>
+              <li><kbd className="kbd">Space</kbd> — toggle inspector</li>
+              <li><kbd className="kbd">Esc</kbd> — close, then clear the gap filter</li>
+              <li><kbd className="kbd">⌘K</kbd> — search</li>
+              <li><kbd className="kbd">⌘,</kbd> — settings</li>
+              <li><kbd className="kbd">?</kbd> — this list</li>
+            </ul>
+            <div className="row"><button type="button" className="btn ghost" onClick={() => setShowKeys(false)}>Close</button></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
