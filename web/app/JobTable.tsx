@@ -6,8 +6,9 @@ import { FitBadge } from "./FitRing";
 export const WIDTHS_KEY = "jobassist.colWidths";
 export const HIDDEN_KEY = "jobassist.colHidden";
 export const SORT_KEY = "jobassist.tableSort";
+export const COLS_ONCE = "jobassist.colDefaults.v2";
 
-export type ColId = "fit" | "title" | "company" | "pay" | "match" | "track" | "status";
+export type ColId = "fit" | "title" | "company" | "pay" | "location" | "match" | "track" | "status";
 export type SortDir = "asc" | "desc";
 export type SortState = { key: ColId; dir: SortDir };
 
@@ -21,14 +22,18 @@ export type ColDef = {
 };
 
 export const TABLE_COLS: ColDef[] = [
-  { id: "fit", label: "Fit", min: 56, def: 68, required: true, numeric: true },
-  { id: "title", label: "Title", min: 140, def: 240, required: true },
+  { id: "fit", label: "Fit", min: 56, def: 64, required: true, numeric: true },
+  { id: "title", label: "Role", min: 140, def: 260, required: true },
   { id: "company", label: "Company", min: 90, def: 140 },
-  { id: "pay", label: "Pay", min: 100, def: 136, numeric: true },
+  { id: "pay", label: "Salary", min: 100, def: 120, numeric: true },
+  { id: "location", label: "Location", min: 90, def: 120 },
+  { id: "status", label: "Status", min: 72, def: 88 },
   { id: "match", label: "Match", min: 64, def: 80, numeric: true },
   { id: "track", label: "Track", min: 56, def: 72 },
-  { id: "status", label: "Status", min: 80, def: 96 },
 ];
+
+/** Optional columns hidden until shown from the Columns menu. */
+export const DEFAULT_HIDDEN: ColId[] = ["match", "track"];
 
 const DEFAULT_WIDTHS: Record<ColId, number> = Object.fromEntries(TABLE_COLS.map(c => [c.id, c.def])) as Record<ColId, number>;
 const DEFAULT_SORT: SortState = { key: "fit", dir: "desc" };
@@ -55,8 +60,14 @@ export function useJobTablePrefs() {
       cleaned[c.id] = Number.isFinite(n) ? Math.max(c.min, Math.round(n)) : c.def;
     }
     setWidths(cleaned);
-    const h = readJson<string[]>(HIDDEN_KEY, []).filter((id): id is ColId => TABLE_COLS.some(c => c.id === id && !c.required));
-    setHidden(h);
+    if (!localStorage.getItem(COLS_ONCE)) {
+      // One-time: adopt the quieter six-column default, even if a previous layout was saved.
+      localStorage.setItem(COLS_ONCE, "1");
+      setHidden([...DEFAULT_HIDDEN]);
+    } else {
+      const h = readJson<string[]>(HIDDEN_KEY, DEFAULT_HIDDEN).filter((id): id is ColId => TABLE_COLS.some(c => c.id === id && !c.required));
+      setHidden(h);
+    }
     const s = readJson<SortState | null>(SORT_KEY, null);
     if (s && TABLE_COLS.some(c => c.id === s.key) && (s.dir === "asc" || s.dir === "desc")) setSort(s);
     setReady(true);
@@ -72,7 +83,7 @@ export function useJobTablePrefs() {
     setWidths(p => ({ ...p, [id]: Math.max(col.min, Math.round(px)) }));
   };
   const resetWidths = () => setWidths({ ...DEFAULT_WIDTHS });
-  const resetHidden = () => setHidden([]);
+  const resetHidden = () => setHidden([...DEFAULT_HIDDEN]);
   const toggleCol = (id: ColId) => {
     const col = TABLE_COLS.find(c => c.id === id);
     if (!col || col.required) return;
@@ -95,6 +106,15 @@ function payValue(j: any): number | null {
   return null;
 }
 
+export function locationOf(j: any): string {
+  const scope = j.remote_scope;
+  if (scope === "us") return "Remote US";
+  if (scope === "global") return "Remote (global)";
+  if (scope === "non_us") return "Remote (non-US)";
+  if (scope === "onsite") return j.location ? `On-site · ${j.location}` : "On-site";
+  return (j.location || "").trim() || "—";
+}
+
 function sortValue(j: any, key: ColId): string | number | null {
   if (key === "fit") return j.fit_score ?? null;
   if (key === "title") return j.title || "";
@@ -105,6 +125,7 @@ function sortValue(j: any, key: ColId): string | number | null {
     if (!n) return j.have ?? 0;
     return (j.have ?? 0) / n;
   }
+  if (key === "location") return locationOf(j);
   if (key === "track") return j.track || "";
   if (key === "status") return j.status || "new";
   return null;
@@ -169,6 +190,9 @@ export function ColumnMenu({ prefs }: { prefs: TablePrefs }) {
               </label>
             );
           })}
+          <button type="button" className="col-menu-item col-menu-action" data-testid="btn-reset-col-widths" onClick={() => { prefs.resetWidths(); setOpen(false); }}>
+            Reset column widths
+          </button>
         </div>
       )}
     </div>
@@ -282,8 +306,9 @@ export function JobTable({
               title: { node: j.title, full: j.title },
               company: { node: j.company, full: j.company },
               pay: { node: renderPay(j), full: "" },
+              location: { node: locationOf(j), full: locationOf(j) },
               match: { node: match, full: nTools ? `${j.have ?? 0} of ${nTools} tools match` : match },
-              track: { node: <span className={`chip ${j.track === "A+B" ? "tAB" : j.track === "B" ? "tB" : "tA"}`}>{j.track}</span>, full: `Track ${j.track}` },
+              track: { node: j.track || "—", full: j.track ? `Track ${j.track}` : "—" },
               status: { node: pretty(j.status || "new"), full: pretty(j.status || "new") },
             };
             return (

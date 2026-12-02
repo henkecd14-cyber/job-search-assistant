@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Check, TriangleAlert } from "lucide-react";
+import { Fold } from "./Fold";
 
 const KINDS: { id: string; label: string; limit?: number }[] = [
   { id: "hiring_manager", label: "Hiring manager email" },
@@ -122,22 +123,31 @@ export function OutreachStudio({ jobId, company, initialKind }: { jobId: string;
                 </span>
               ))}
             </div>
-            {d.audit.filter(r => r.status === "flag" || r.note).map(r => (
+            {d.audit.filter(r => r.status === "flag").map(r => (
               <div key={r.id} className={`audit-row ${r.status}`} data-testid={`audit-detail-${r.id}`}>
-                <span className="audit-ico">{r.status === "pass" ? <Check size={14} /> : <TriangleAlert size={14} />}</span>
+                <span className="audit-ico"><TriangleAlert size={14} /></span>
                 <div>
                   <div className="audit-label">{r.label}</div>
-                  {r.status === "flag" && (
-                    <div className="small">
-                      {r.message}{" "}
-                      {r.matches.slice(0, 3).map((m, i) => <mark key={i}>{m.text.length > 70 ? m.text.slice(0, 70) + "…" : m.text}</mark>)}
-                    </div>
-                  )}
+                  <div className="small">
+                    {r.message}{" "}
+                    {r.matches.slice(0, 3).map((m, i) => <mark key={i}>{m.text.length > 70 ? m.text.slice(0, 70) + "…" : m.text}</mark>)}
+                  </div>
                   {r.note && <div className="small muted">{r.note}</div>}
                 </div>
               </div>
             ))}
-            <div className="small muted" style={{ marginTop: 6 }}>Deterministic rules, no model. Flags are prompts to verify, not blocks.</div>
+            <Fold title="Audit notes" testId="fold-audit" summary={!flags ? <span className="small muted">All clear. Deterministic rules, no model.</span> : null}>
+              {d.audit.filter(r => r.note && r.status !== "flag").map(r => (
+                <div key={r.id} className={`audit-row ${r.status}`} data-testid={`audit-detail-${r.id}`}>
+                  <span className="audit-ico">{r.status === "pass" ? <Check size={14} /> : <TriangleAlert size={14} />}</span>
+                  <div>
+                    <div className="audit-label">{r.label}</div>
+                    {r.note && <div className="small muted">{r.note}</div>}
+                  </div>
+                </div>
+              ))}
+              <div className="small muted" style={{ marginTop: 6 }}>Deterministic rules, no model. Flags are prompts to verify, not blocks.</div>
+            </Fold>
           </div>
         </>
       )}

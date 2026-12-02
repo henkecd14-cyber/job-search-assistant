@@ -1,5 +1,6 @@
 "use client";
 import { SkillChip, type Glossary } from "./Glossary";
+import { Fold } from "./Fold";
 
 type Cite = { rid?: string; kind?: string; line?: number; text?: string };
 type Row = { skill: string; jd?: string; cites: Cite[]; status?: string; kind: "matched" | "gap" };
@@ -17,10 +18,7 @@ export function EvidenceTab({ fit, glossary }: { fit: any; glossary: Glossary | 
   }
   return (
     <div data-testid="tab-panel-evidence">
-      <p className="small muted mb-3">
-        Each requirement is shown only with resume or build lines the scorer already cited (for example [R8], [R94]).
-        If the scorer did not cite a line, that is stated. Nothing is invented.
-      </p>
+      <p className="small muted mb-3">Requirements with the resume or build lines the scorer already cited. Nothing is invented.</p>
       {!rows.length && <div className="ev-missing">No scored requirements are available for this posting yet.</div>}
       {rows.map((row, i) => (
         <div className="ev-row" key={`${row.kind}-${row.skill}-${i}`} data-testid={`evidence-row-${row.skill}`}>
@@ -49,9 +47,8 @@ export function EvidenceTab({ fit, glossary }: { fit: any; glossary: Glossary | 
         </div>
       ))}
       {!!(fit?.semantic_cites || []).length && (
-        <div className="mt-4">
-          <h3 className="text-sm font-medium mb-2">Closest resume / build lines (semantic match)</h3>
-          <p className="small muted mb-2">These are the lines the ranker found most similar to the posting. They are not a claim that every line is a direct requirement match.</p>
+        <Fold title="Closest resume / build lines" testId="fold-semantic" badge={<span className="fold-badge">{Math.min(6, (fit.semantic_cites as Cite[]).length)}</span>}>
+          <p className="small muted mb-2">Lines the ranker found most similar to the posting. Not a claim that every line is a direct requirement match.</p>
           {(fit.semantic_cites as Cite[]).slice(0, 6).map((c, i) => (
             <div className="ev-cite" key={c.rid || i}>
               <span className="rid">[{c.rid || "R?"}]</span>
@@ -59,7 +56,7 @@ export function EvidenceTab({ fit, glossary }: { fit: any; glossary: Glossary | 
               <div>{c.text}</div>
             </div>
           ))}
-        </div>
+        </Fold>
       )}
     </div>
   );

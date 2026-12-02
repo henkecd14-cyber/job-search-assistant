@@ -26,6 +26,8 @@ with sync_playwright() as p:
       if (!sessionStorage.getItem('seeded')) {
         localStorage.setItem('jobassist.view','cards');
         localStorage.removeItem('jobassist.viewListDefault.v1');
+        localStorage.setItem('jobassist.colHidden', '[]');
+        localStorage.removeItem('jobassist.colDefaults.v2');
         sessionStorage.setItem('seeded','1');
       }
     """)
@@ -45,6 +47,13 @@ with sync_playwright() as p:
     check("sticky toolbar present", pg.locator("[data-testid=feed-toolbar]").is_visible())
     check("search is in the toolbar", pg.locator("[data-testid=feed-toolbar] [data-testid=feed-search]").count() == 1)
     check("header is sticky", pg.evaluate("getComputedStyle(document.querySelector('.job-table thead th')).position") in ("sticky", "fixed"))
+
+    cols = pg.locator(".job-table thead th").evaluate_all("els => els.map(e => e.getAttribute('data-col'))")
+    check("default list shows six essential columns", cols == ["fit", "title", "company", "pay", "location", "status"], str(cols))
+    check("Match and Track are behind the Columns menu", pg.locator("[data-testid=th-sort-match]").count() == 0 and pg.locator("[data-testid=th-sort-track]").count() == 0)
+    check("Role and Salary labels", pg.locator("[data-testid=th-sort-title]").inner_text().strip().upper().startswith("ROLE") and "SALARY" in pg.locator("[data-testid=th-sort-pay]").inner_text().upper())
+    check("one-row toolbar (no stacked filter rows)", pg.evaluate("document.querySelector('[data-testid=feed-toolbar]').getBoundingClientRect().height < 56"))
+
 
     # fold
     rows = pg.locator("[data-testid=job-row]")
@@ -167,7 +176,7 @@ with sync_playwright() as p:
     check("Status column visible by default", pg.locator("[data-testid=th-sort-status]").count() == 1)
     pg.click("[data-testid=col-menu-btn]")
     pg.wait_for_selector("[data-testid=col-menu]")
-    check("column menu lists all columns", pg.locator("[data-testid^=col-toggle-]").count() == 7)
+    check("column menu lists all columns", pg.locator("[data-testid^=col-toggle-]").count() == 8)
     check("Title checkbox is required/disabled", pg.locator("[data-testid=col-toggle-title] input").is_disabled())
     pg.click("[data-testid=col-toggle-status]")
     time.sleep(0.2)
@@ -187,10 +196,12 @@ with sync_playwright() as p:
     check("reload keeps Status hidden", pg.locator("[data-testid=th-sort-status]").count() == 0)
 
     # Reset column widths
+    pg.click("[data-testid=col-menu-btn]")
+    pg.wait_for_selector("[data-testid=btn-reset-col-widths]")
     pg.click("[data-testid=btn-reset-col-widths]")
     time.sleep(0.2)
-    check("Reset column widths restores defaults", colw(pg, "title") == 240 and colw(pg, "company") == 140, f"title={colw(pg,'title')} company={colw(pg,'company')}")
-    check("reset widths persisted", json.loads(pg.evaluate("localStorage.getItem('jobassist.colWidths')||'{}'")).get("title") == 240)
+    check("Reset column widths restores defaults", colw(pg, "title") == 260 and colw(pg, "company") == 140, f"title={colw(pg,'title')} company={colw(pg,'company')}")
+    check("reset widths persisted", json.loads(pg.evaluate("localStorage.getItem('jobassist.colWidths')||'{}'")).get("title") == 260)
     check("Reset column widths does not unhide columns", pg.locator("[data-testid=th-sort-status]").count() == 0)
 
     # persist cards after migration already applied
@@ -207,11 +218,13 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-testid=job-row]")
 
     # Reset workspace clears widths + hidden + returns to list
+    pg.click("[data-testid=more-filters-btn]")
+    pg.wait_for_selector("[data-testid=btn-reset-workspace]")
     pg.click("[data-testid=btn-reset-workspace]")
     pg.click("[data-testid=reset-confirm]")
     time.sleep(1.5)
     check("Reset workspace returns to list view", pg.locator("[data-testid=job-table]").count() == 1)
-    check("Reset workspace restores default widths and columns", colw(pg, "title") == 240 and pg.locator("[data-testid=th-sort-status]").count() == 1)
+    check("Reset workspace restores default widths and columns", colw(pg, "title") == 260 and pg.locator("[data-testid=th-sort-status]").count() == 1 and pg.locator("[data-testid=th-sort-location]").count() == 1 and pg.locator("[data-testid=th-sort-match]").count() == 0)
 
     check("no uncaught page errors", not errors, str(errors[:2]))
     b.close()

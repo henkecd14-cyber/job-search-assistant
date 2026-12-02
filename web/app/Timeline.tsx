@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Download, RotateCcw } from "lucide-react";
+import { Fold } from "./Fold";
 
 export const TL_KEY = "jobassist.timeline";
 type Filters = { q: string; start: string; end: string; groups: string[] };
@@ -72,7 +73,6 @@ export function TimelineTab({ jobId }: { jobId: string }) {
         <div className="tl-evidence" data-testid="tl-evidence">
           <b>{data.evidence.covered} of {data.evidence.required}</b> of this job&apos;s tools appear in at least one event.
           <button type="button" className="tl-link" aria-expanded={showCounts} onClick={() => setShowCounts(v => !v)}>{showCounts ? "Hide counts" : "Show counts"}</button>
-          <div className="small muted">Method: {data.evidence.method}</div>
           {showCounts && (
             <div className="chips" style={{ marginTop: 6 }} data-testid="tl-evidence-counts">
               {data.evidence.rows.map(r => (
@@ -80,6 +80,9 @@ export function TimelineTab({ jobId }: { jobId: string }) {
               ))}
             </div>
           )}
+          <Fold title="How these counts are defined" testId="fold-tl-method">
+            <div className="small muted">Method: {data.evidence.method}</div>
+          </Fold>
         </div>
       )}
 
@@ -127,9 +130,9 @@ export function TimelineTab({ jobId }: { jobId: string }) {
                     {hit && <span className="tl-need" title="This event mentions a tool this job asks for">Needed for this role</span>}
                   </div>
                   <div className="tl-text">{e.text}</div>
-                  {!!e.skills.length && (
+                  {!!(e.job_match || []).length && (
                     <div className="chips" style={{ marginTop: 4 }}>
-                      {e.skills.map(s => <span key={s} className={`chip skill ${(e.job_match || []).includes(s) ? "tl-hl" : ""}`}>{s}</span>)}
+                      {e.job_match!.map(s => <span key={s} className="chip skill tl-hl">{s}</span>)}
                     </div>
                   )}
                   <div className="tl-src">{e.source}</div>

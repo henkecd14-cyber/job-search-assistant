@@ -32,6 +32,11 @@ CONTRAST_SELS = [
     ".job-card .title", ".job-card .meta", ".insp-tabs button", ".insp-tabs button.on", ".kpi-label", ".brand-sub", ".feed-count-text",
 ]
 
+def open_more(pg):
+    if not pg.locator("[data-testid=more-filters]").count() or not pg.locator("[data-testid=more-filters]").is_visible():
+        pg.click("[data-testid=more-filters-btn]")
+        pg.wait_for_selector("[data-testid=more-filters]")
+
 def pick(pg, sel):
     pg.locator("[data-testid='job-card']", has_text=sel).first.click()
     time.sleep(0.6)
@@ -76,7 +81,11 @@ with sync_playwright() as p:
     months = pg.locator("[data-testid=tl-months] section").evaluate_all("els => els.map(e => e.dataset.testid.replace('tl-month-',''))")
     check("months newest first", months == sorted(months, reverse=True) and len(months) > 2, str(months[:4]))
     check("highlights job-required skills", pg.locator("[data-testid=tl-event][data-match='1']").count() > 0)
-    check("evidence coverage line + method", pg.locator("[data-testid=tl-evidence]").inner_text().count("Method:") == 1)
+    ev = pg.locator("[data-testid=tl-evidence]")
+    if "Method:" not in ev.inner_text():
+        pg.click("[data-testid=fold-tl-method-toggle]")
+        time.sleep(0.2)
+    check("evidence coverage line + method", "Method:" in ev.inner_text() and "of this job" in ev.inner_text())
     check("no confidence percent invented", "%" not in pg.locator("[data-testid=tl-evidence]").inner_text() or "confidence" not in pg.locator("[data-testid=tl-evidence]").inner_text().lower())
     # filters
     pg.fill("[data-testid=tl-search]", "python")
@@ -126,10 +135,13 @@ with sync_playwright() as p:
     check("enter re-expands card", pg.locator("[data-testid=warn-body]").count() == 1)
 
     # ---- gap filter + second job for persistence ----
+    if not pg.locator("[data-testid=more-filters]").is_visible():
+        pg.click("[data-testid=more-filters-btn]")
+        pg.wait_for_selector("[data-testid=more-filters]")
     pg.locator("[data-testid^=gap-pill-]").first.click()
     time.sleep(0.8)
     gap_label = pg.locator("[data-testid=active-gap]").inner_text()
-    check("gap filter active", "Filtered by missing skill" in gap_label, gap_label)
+    check("gap filter active", ("Filtered by missing skill" in gap_label) or ("Missing:" in gap_label), gap_label)
     sel_id = pg.locator("[data-testid=job-card][aria-selected=true]").get_attribute("data-job-id")
     tl_tab_before = "timeline"
     # go back to timeline tab to persist tab = timeline; selection persisted automatically
@@ -142,7 +154,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-testid=tl-event]", timeout=15000)
     time.sleep(0.8)
     check("reload restores tab", pg.locator("[data-testid=tab-timeline][aria-selected=true]").count() == 1)
-    check("reload restores gap filter", "Filtered by missing skill" in (pg.locator("[data-testid=active-gap]").inner_text() if pg.locator("[data-testid=active-gap]").count() else ""))
+    check("reload restores gap filter", ("Missing:" in (pg.locator("[data-testid=active-gap]").inner_text() if pg.locator("[data-testid=active-gap]").count() else "") or "Filtered by missing skill" in (pg.locator("[data-testid=active-gap]").inner_text() if pg.locator("[data-testid=active-gap]").count() else "")))
     check("reload restores selected job", pg.locator("[data-testid=job-card][aria-selected=true]").count() == 1 and pg.locator("[data-testid=job-card][aria-selected=true]").get_attribute("data-job-id") == sel_id, sel_id)
     check("reload restores timeline search", pg.input_value("[data-testid=tl-search]") == "python")
     check("reload restores timeline start month", pg.input_value("[data-testid=tl-start]") == "2026-01")
@@ -192,15 +204,15 @@ with sync_playwright() as p:
 
     # ---- reset workspace dialog ----
     pg.fill("[data-testid=tl-search]", "claims")
-    pg.click("[data-testid=btn-reset-workspace]")
+    open_more(pg); pg.click("[data-testid=btn-reset-workspace]")
     check("reset dialog opens (alertdialog)", pg.locator("[data-testid=reset-dialog][role=alertdialog]").is_visible())
     pg.keyboard.press("Escape")
     time.sleep(0.2)
     check("Esc cancels reset dialog", pg.locator("[data-testid=reset-dialog]").count() == 0 and pg.evaluate("localStorage.getItem('jobassist.ws.tab')") == "timeline")
-    pg.click("[data-testid=btn-reset-workspace]")
+    open_more(pg); pg.click("[data-testid=btn-reset-workspace]")
     pg.click("[data-testid=reset-cancel]")
     check("Cancel keeps state", pg.evaluate("localStorage.getItem('jobassist.ws.tab')") == "timeline")
-    pg.click("[data-testid=btn-reset-workspace]")
+    open_more(pg); pg.click("[data-testid=btn-reset-workspace]")
     pg.click("[data-testid=reset-confirm]")
     time.sleep(1.5)
     ls = pg.evaluate("Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('jobassist.')))")

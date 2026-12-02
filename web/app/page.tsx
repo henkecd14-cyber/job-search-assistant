@@ -15,7 +15,8 @@ import { OutreachStudio } from "./OutreachStudio";
 import { AiUsage } from "./AiUsage";
 import { TimelineTab } from "./Timeline";
 import { WarningsTab } from "./Warnings";
-import { JobTable, ColumnMenu, useJobTablePrefs, sortJobs, WIDTHS_KEY, HIDDEN_KEY, SORT_KEY } from "./JobTable";
+import { JobTable, ColumnMenu, useJobTablePrefs, sortJobs, WIDTHS_KEY, HIDDEN_KEY, SORT_KEY, locationOf } from "./JobTable";
+import { Fold } from "./Fold";
 
 type Job = {
   id: string; title: string; company: string; location: string; remote_scope: string; employment: string;
@@ -245,6 +246,7 @@ export default function Page() {
   const [hydrated, setHydrated] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [showReset, setShowReset] = useState(false);
+  const [moreFilters, setMoreFilters] = useState(false);
   const [wsKey, setWsKey] = useState(0);
   const restoreSel = useRef<string | null>(null);
   const tablePrefs = useJobTablePrefs();
@@ -400,6 +402,7 @@ export default function Page() {
         if (showHow) { setShowHow(false); return; }
         if (showNotes) { setShowNotes(false); return; }
         if (showReset) { setShowReset(false); return; }
+        if (moreFilters) { setMoreFilters(false); return; }
         if (typing) { (t as HTMLElement).blur(); return; }
         // First Esc closes the inspector; the next one clears the active gap filter.
         if (inspectorOpen && selRef.current) { setInspectorOpen(false); return; }
@@ -438,7 +441,7 @@ export default function Page() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [run, showSettings, showGlossary, showSearch, showHow, showNotes, showReset, inspectorOpen, nav, jobs, sel]);
+  }, [run, showSettings, showGlossary, showSearch, showHow, showNotes, showReset, moreFilters, inspectorOpen, nav, jobs, sel]);
 
   const visibleList = () => {
     let list = jobsRef.current;
@@ -766,73 +769,80 @@ export default function Page() {
               <div className="feed-count-text" data-testid="showing-count" aria-live="polite">
                 Showing {visibleJobs.length} of {kpis.passing ?? "–"}
               </div>
-              {view === "table" && (
-                <>
-                  <ColumnMenu prefs={tablePrefs} />
-                  <button type="button" className="btn ghost" data-testid="btn-reset-col-widths" onClick={tablePrefs.resetWidths} title="Restore the default list column widths on this device.">Reset column widths</button>
-                </>
-              )}
-            </div>
-            <div className="filter-row">
-              {s?.remote_only && (
-                <button type="button" className="chip filter-on active" title="From Settings: Remote US only. Click to open Settings." onClick={() => setShowSettings(true)}>Remote US</button>
-              )}
-              {s && (
-                <button type="button" className="chip filter-on active" title="From Settings: pay floor. Click to open Settings." onClick={() => setShowSettings(true)}>
-                  ${Math.round(s.min_annual / 1000)}k+/yr or ${s.min_hourly}/hr+
+              {view === "table" && <ColumnMenu prefs={tablePrefs} />}
+              <div className="more-wrap">
+                <button type="button" className={`btn ghost ${moreFilters ? "on" : ""}`} data-testid="more-filters-btn"
+                  aria-expanded={moreFilters} aria-haspopup="dialog"
+                  onClick={() => setMoreFilters(v => !v)}>
+                  More filters{(f.track || f.employer || f.status || f.gap) ? " · on" : ""}
                 </button>
-              )}
-              {s?.pay_unknown === "keep" && (
-                <button type="button" className="chip filter-on active" title="From Settings: keep jobs with unlisted pay and show estimates. Click to open Settings." onClick={() => setShowSettings(true)}>Include unlisted est.</button>
-              )}
-              <label className="filter-select">
-                <span>Track</span>
-                <select data-testid="filter-track" value={f.track} onChange={e => setF({ ...f, track: e.target.value })}>
-                  <option value="">All tracks</option>
-                  <option value="A">Track A</option>
-                  <option value="B">Track B</option>
-                </select>
-              </label>
-              <label className="filter-select">
-                <span>Employer</span>
-                <select data-testid="filter-employer" value={f.employer} onChange={e => setF({ ...f, employer: e.target.value })}>
-                  <option value="">All employers</option>
-                  <option value="direct">Direct employer</option>
-                  <option value="staffing">Staffing agency</option>
-                </select>
-              </label>
-              <label className="filter-select">
-                <span>Status</span>
-                <select data-testid="filter-status" value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>
-                  <option value="">Any status</option>
-                  {STATUSES.map(st => <option key={st} value={st}>{prettyStatus(st)}</option>)}
-                </select>
-              </label>
-              <button type="button" className="btn ghost" data-testid="btn-export-csv" onClick={exportCsv} title="Download the currently visible jobs as a CSV. Real fields only.">
-                <Download size={14} /> Export CSV
-              </button>
-              <button type="button" className="btn ghost" data-testid="btn-reset-filters" onClick={resetFilters} title="Clear track, employer, status, source, and gap filters. Settings (pay, remote) stay as saved.">Reset</button>
-              <button type="button" className="btn ghost" data-testid="btn-reset-workspace" onClick={() => setShowReset(true)} title="Forget the saved job, gap filter, inspector tab, open warnings, timeline filters, view, and column widths on this device.">Reset workspace</button>
-            </div>
-            <div className="filter-row gap-row" data-testid="gap-strip">
-              <span className="gap-ribbon-label shrink-0">Top gaps across {gaps?.jobs ?? "–"} high-fit roles</span>
-              {(gaps?.gaps || []).map((g: any) => (
-                <button key={g.skill} type="button" className={`gap-pill ${f.gap === g.skill ? "active" : ""}`}
-                  data-testid={`gap-pill-${g.skill}`}
-                  title={`${g.skill} is missing in ${g.n} of ${g.of} high-fit jobs (fit ≥ ${gaps?.min_score ?? 70}). ${g.category || ""} · ${g.action || ""}. Click to filter.`}
-                  onClick={() => setGap(g.skill)}>
-                  {shortSkill(g.skill)} <span className="gap-pill-count">({g.n})</span>
-                </button>
-              ))}
-              <button type="button" className="btn ghost ml-auto" onClick={() => goNav("gaps")} data-testid="matrix-toggle">View matrix</button>
-            </div>
-            {f.gap && (
-              <div className="filter-row gap-active-line">
-                <span className="filter-note" data-testid="active-gap">Filtered by missing skill: {shortSkill(f.gap)}</span>
-                <button type="button" className="chip flag" data-testid="clear-gap" onClick={() => setGap(f.gap)}>Clear gap filter</button>
+                {moreFilters && (
+                  <div className="more-filters" role="dialog" aria-label="More filters" data-testid="more-filters">
+                    <div className="filter-row">
+                      {s?.remote_only && (
+                        <button type="button" className="chip filter-on active" title="From Settings: Remote US only. Click to open Settings." onClick={() => setShowSettings(true)}>Remote US</button>
+                      )}
+                      {s && (
+                        <button type="button" className="chip filter-on active" title="From Settings: pay floor. Click to open Settings." onClick={() => setShowSettings(true)}>
+                          ${Math.round(s.min_annual / 1000)}k+/yr or ${s.min_hourly}/hr+
+                        </button>
+                      )}
+                      {s?.pay_unknown === "keep" && (
+                        <button type="button" className="chip filter-on active" title="From Settings: keep jobs with unlisted pay and show estimates. Click to open Settings." onClick={() => setShowSettings(true)}>Include unlisted est.</button>
+                      )}
+                      <label className="filter-select">
+                        <span>Track</span>
+                        <select data-testid="filter-track" value={f.track} onChange={e => setF({ ...f, track: e.target.value })}>
+                          <option value="">All tracks</option>
+                          <option value="A">Track A</option>
+                          <option value="B">Track B</option>
+                        </select>
+                      </label>
+                      <label className="filter-select">
+                        <span>Employer</span>
+                        <select data-testid="filter-employer" value={f.employer} onChange={e => setF({ ...f, employer: e.target.value })}>
+                          <option value="">All employers</option>
+                          <option value="direct">Direct employer</option>
+                          <option value="staffing">Staffing agency</option>
+                        </select>
+                      </label>
+                      <label className="filter-select">
+                        <span>Status</span>
+                        <select data-testid="filter-status" value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>
+                          <option value="">Any status</option>
+                          {STATUSES.map(st => <option key={st} value={st}>{prettyStatus(st)}</option>)}
+                        </select>
+                      </label>
+                      <button type="button" className="btn ghost" data-testid="btn-export-csv" onClick={exportCsv} title="Download the currently visible jobs as a CSV. Real fields only.">
+                        <Download size={14} /> Export CSV
+                      </button>
+                      <button type="button" className="btn ghost" data-testid="btn-reset-filters" onClick={resetFilters} title="Clear track, employer, status, source, and gap filters. Settings (pay, remote) stay as saved.">Reset</button>
+                      <button type="button" className="btn ghost" data-testid="btn-reset-workspace" onClick={() => setShowReset(true)} title="Forget the saved job, gap filter, inspector tab, open warnings, timeline filters, view, and column widths on this device.">Reset workspace</button>
+                    </div>
+                    <div className="filter-row gap-row" data-testid="gap-strip">
+                      <span className="gap-ribbon-label shrink-0">Top gaps across {gaps?.jobs ?? "–"} high-fit roles</span>
+                      {(gaps?.gaps || []).map((g: any) => (
+                        <button key={g.skill} type="button" className={`gap-pill ${f.gap === g.skill ? "active" : ""}`}
+                          data-testid={`gap-pill-${g.skill}`}
+                          title={`${g.skill} is missing in ${g.n} of ${g.of} high-fit jobs (fit ≥ ${gaps?.min_score ?? 70}). ${g.category || ""} · ${g.action || ""}. Click to filter.`}
+                          onClick={() => setGap(g.skill)}>
+                          {shortSkill(g.skill)} <span className="gap-pill-count">({g.n})</span>
+                        </button>
+                      ))}
+                      <button type="button" className="btn ghost ml-auto" onClick={() => goNav("gaps")} data-testid="matrix-toggle">View matrix</button>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+              {f.gap && (
+                <span className="filter-note" data-testid="active-gap">
+                  Missing: {shortSkill(f.gap)}
+                  <button type="button" className="linkish" data-testid="clear-gap" onClick={() => setGap(f.gap)}>Clear</button>
+                </span>
+              )}
+            </div>
           </div>}
+
           {nav === "gaps" && (
             <section className="mx-4 mb-3" data-testid="gap-matrix-view">
               <p className="feed-count-text">Counts are from jobs already in this database (high-fit, score ≥ {gaps?.min_score ?? 70}, n={gaps?.jobs ?? "–"}). Actions come from the gap tracker. This is not a generated to-do list, and nothing is sent for you.</p>
@@ -892,18 +902,11 @@ export default function Page() {
                             {posted ? ` · ${posted}` : ""}
                             {j.is_staffing === true ? " · Staffing Agency" : j.is_staffing === false ? " · Direct Employer" : ""}
                           </div>
-                          <div className="flex flex-wrap gap-1 mt-1.5">
-                            <span className={`chip ${j.track === "A+B" ? "tAB" : j.track === "B" ? "tB" : "tA"}`}>Track {j.track}</span>
-                            {j.on_watchlist && (
-                              <span className="chip watch">Watchlist{j.watchlist_boost != null ? ` +${j.watchlist_boost}` : ""}</span>
-                            )}
-                            {j.is_staffing === true && <span className="chip staffing" data-testid="card-staffing">Staffing Agency</span>}
-                            {j.is_staffing === false && <span className="chip direct">Direct Employer</span>}
-                            {(j.sources || []).map(src => <span key={src} className={`chip src src-${src}`}>{SRC_LABEL[src] || src}</span>)}
-                            <span className="chip matched">{j.have ?? 0} matched{nTools ? ` / ${nTools}` : ""}</span>
-                            {(j.gap ?? 0) > 0 && <span className="chip gaps">{j.gap} gaps</span>}
-                            {(j.skills || []).slice(0, 3).map(sk => <SkillChip key={sk} name={sk} glossary={glossary} className="chip skill" />)}
-                            {(j.gap_skills || [])[0] && <span className="chip gaps">Gap: {shortSkill(j.gap_skills![0])}</span>}
+                          <div className="card-quiet-meta">
+                            {nTools ? `${j.have ?? 0} of ${nTools} tools` : ""}
+                            {(j.gap ?? 0) > 0 ? `${nTools ? " · " : ""}${j.gap} gap${j.gap === 1 ? "" : "s"}` : ""}
+                            {j.is_staffing === true ? <span data-testid="card-staffing"> · Staffing</span> : j.is_staffing === false ? " · Direct" : ""}
+                            {j.on_watchlist ? " · Watchlist" : ""}
                           </div>
                         </div>
                         <div className="pay-cell">
@@ -922,26 +925,28 @@ export default function Page() {
               )}
 
               {view === "table" && (
-                <JobTable jobs={visibleJobs} selectedId={sel?.id} onOpen={open} renderPay={j => <PayChip job={j} />} prefs={tablePrefs} />
+                <JobTable jobs={visibleJobs} selectedId={sel?.id} onOpen={open} renderPay={j => {
+                  const p = payRange(j);
+                  return <span className="td-salary" title={p.kind === "estimate" ? (p.extra || p.text) : (p.full || p.text)}>{p.text}{p.kind === "estimate" ? " est." : ""}</span>;
+                }} prefs={tablePrefs} />
               )}
             </section>
 
             {inspectorOpen && sel && (
               <aside className="inspector" data-testid="inspector">
-                <div className="flex items-start gap-3 mb-3">
-                  <FitBadge score={sel.fit_score || 0} size={56} animate playKey={sel.id} testId="inspector-fit" />
+                <div className="flex items-start gap-3 mb-3 insp-head">
+                  <FitBadge score={sel.fit_score || 0} size={48} animate playKey={sel.id} testId="inspector-fit" />
                   <div className="min-w-0">
-                    <div className="kicker mb-0.5">Detail inspector</div>
                     <TitleHover title={sel.title} family={sel.title_family} glossary={glossary}>
                       <div className="text-sm font-medium leading-5">{sel.title}</div>
                     </TitleHover>
-                    <div className="text-xs text-[color:var(--muted)]">
+                    <div className="text-xs insp-sub">
                       {sel.company}
                       {remoteLabel(sel.remote_scope) ? ` · ${remoteLabel(sel.remote_scope)}` : ""}
-                      {sel.is_staffing === true ? " · Staffing Agency" : sel.is_staffing === false ? " · Direct Employer" : ""}
+                      {sel.is_staffing === true ? " · Staffing" : sel.is_staffing === false ? " · Direct" : ""}
+                      {` · ${payRange(sel).text}`}
                     </div>
                   </div>
-                  <PayChip job={sel} />
                   <button type="button" className="icon-btn ml-auto" aria-label="Close inspector" title="Close inspector (Esc)" data-testid="btn-close-inspector" onClick={() => setInspectorOpen(false)}><X size={16} /></button>
                 </div>
                 <div className="insp-tabs mb-3" data-testid="inspector-tabs" role="tablist" aria-label="Inspector sections">
@@ -971,34 +976,34 @@ export default function Page() {
 
                 {tab === "overview" && (
                   <div data-testid="tab-panel-overview">
-                    <h3 className="text-sm font-medium mt-1 mb-2">Fit score & match evaluation</h3>
-                    <p className="small muted mb-2">These rings use the real component scores from the ranking code — not sample values.</p>
-                    <div className="flex justify-around gap-2 mb-4" data-testid="fit-rings">
+                    <div className="flex justify-around gap-2 mb-3" data-testid="fit-rings">
                       {comp.map(c => (
                         <Tip key={c.key} text={c.help} show={tipCol === c.key}>
                           <div className="text-center">
-                            <div className="text-[11px] font-bold mb-1">{c.name}</div>
+                            <div className="quiet-label">{c.name}</div>
                             {c.pct == null ? <div className="small muted">No score</div> : (
-                              <FitRing score={c.pct} size={72} stroke={7} showPct caption={compCaption(c.key, c.pct)} testId={`ring-${c.key}`} animate playKey={sel.id} />
+                              <FitRing score={c.pct} size={68} stroke={6} showPct caption={compCaption(c.key, c.pct)} testId={`ring-${c.key}`} animate playKey={sel.id} />
                             )}
                           </div>
                         </Tip>
                       ))}
                     </div>
-                    <CoachPanel jobId={sel.id} glossary={glossary} coach={coach} busy={coachBusy} onGenerate={generateCoach} openCard={openCard} only="company" />
-                    <CoachPanel jobId={sel.id} glossary={glossary} coach={coach} busy={coachBusy} onGenerate={generateCoach} openCard={openCard} only="role" />
+                    <Fold title="Company" testId="fold-company" summary={<span className="small muted">{sel.company}</span>}>
+                      <CoachPanel jobId={sel.id} glossary={glossary} coach={coach} busy={coachBusy} onGenerate={generateCoach} openCard={openCard} only="company" />
+                    </Fold>
+                    <Fold title="The role" testId="fold-role">
+                      <CoachPanel jobId={sel.id} glossary={glossary} coach={coach} busy={coachBusy} onGenerate={generateCoach} openCard={openCard} only="role" />
+                    </Fold>
                     {!!(sel.recruiters || []).length && (
-                      <div className="mt-3">
-                        <h3 className="text-sm font-medium">Matched recruiter mail</h3>
+                      <Fold title="Matched recruiter mail" testId="fold-recruiters" badge={<span className="fold-badge">{sel.recruiters!.length}</span>}>
                         <p className="small muted">Read-only snapshot from your saved Dice emails. Nothing is sent.</p>
                         <ul className="small">{sel.recruiters!.map((r: any, i: number) => <li key={i}>{r.subject || r.from || r.snippet || JSON.stringify(r)}</li>)}</ul>
-                      </div>
+                      </Fold>
                     )}
                     {sel.description && (
-                      <div className="mt-3">
-                        <h3 className="text-sm font-medium">Job description</h3>
+                      <Fold title="Job description" testId="fold-jd">
                         <pre className="draft-body text-xs whitespace-pre-wrap">{sel.description}</pre>
-                      </div>
+                      </Fold>
                     )}
                   </div>
                 )}
@@ -1010,15 +1015,14 @@ export default function Page() {
                   <div data-testid="tab-panel-prep">
                     <CoachPanel jobId={sel.id} glossary={glossary} coach={coach} busy={coachBusy} onGenerate={generateCoach} openCard={openCard} only="interview" />
                     {!!(coach?.brief?.brief?.fit?.gaps || []).length && (
-                      <div className="mt-3">
-                        <h3 className="text-sm font-medium">Bridging the gaps</h3>
+                      <Fold title="Bridging the gaps" testId="fold-gaps" badge={<span className="fold-badge">{coach.brief.brief.fit.gaps.length}</span>}>
                         <p className="small muted">Suggestions for tools this posting wants that are not yet on your resume. These are study notes, not applications.</p>
                         <ul className="gap-advice">
                           {coach.brief.brief.fit.gaps.map((g: any) => (
                             <li key={g.skill}><SkillChip name={g.skill} glossary={glossary} className="chip gaps" /> <span className="small">{g.how_to_address}</span></li>
                           ))}
                         </ul>
-                      </div>
+                      </Fold>
                     )}
                   </div>
                 )}

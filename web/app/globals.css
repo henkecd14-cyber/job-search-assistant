@@ -862,3 +862,62 @@ html.dark .job-table tr.sel td { box-shadow: inset 2px 0 0 var(--fit-hi); }
   .job-table th { height: 44px; }
   .col-resizer { width: 16px; }
 }
+
+/* ---- Declutter: quieter chrome, one-row toolbar, folds ---- */
+html.dark {
+  --line: #23252B;
+  --line-active: #33363E;
+}
+.card-quiet-meta { font-size: 12px; color: var(--secondary, var(--muted)); margin-top: 6px; line-height: 1.35; }
+.insp-sub { color: var(--secondary, var(--muted)); }
+.quiet-label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary, var(--muted)); margin-bottom: 4px; }
+.td-salary { color: var(--ink); font-variant-numeric: tabular-nums; }
+.linkish { background: none; border: 0; color: var(--secondary, var(--muted)); font: inherit; font-weight: 700; text-decoration: underline; margin-left: 8px; padding: 0; cursor: pointer; }
+.linkish:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; }
+.filter-note { display: inline-flex; align-items: center; gap: 4px; }
+.more-filters {
+  position: absolute; z-index: 40; top: calc(100% + 6px); right: 0;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line-active);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-hover);
+  padding: 10px 12px; width: min(720px, calc(100vw - 32px));
+  display: grid; gap: 8px;
+}
+.more-filters .filter-row { flex-wrap: wrap; overflow: visible; }
+.toolbar-row { position: relative; }
+.fold { border-top: 1px solid var(--line); margin-top: 4px; }
+.fold-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  background: transparent; border: 0; color: var(--ink); font-weight: 600; font-size: 13px;
+  padding: 8px 2px; min-height: 36px; cursor: pointer;
+}
+.fold-head:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; }
+.fold-title { flex: 1; min-width: 0; }
+.fold-chev { color: var(--muted); transition: transform 120ms; flex: none; }
+.fold-chev.open { transform: rotate(180deg); }
+.fold-body { padding: 0 2px 10px; }
+.fold-summary { padding: 0 2px 8px; }
+.fold-badge {
+  font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 7px;
+  background: var(--subtle); color: var(--secondary, var(--muted)); border: 1px solid var(--line);
+}
+.col-menu-action { width: 100%; border: 0; background: transparent; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; cursor: pointer; }
+.job-table-wrap { border-color: var(--line); }
+.job-table td { padding: 0 10px; }
+.job-table .td-location .td-clip, .job-table .td-status .td-clip, .job-table .td-company .td-clip {
+  color: var(--secondary, var(--muted)); font-weight: 500;
+}
+.job-table tr.sel td { box-shadow: inset 2px 0 0 var(--ink); background: var(--subtle); }
+html.dark .job-table tr.sel td { box-shadow: inset 2px 0 0 var(--ink); }
+.job-table th .th-arrow-idle { opacity: 0.25; }
+.kpi-card { height: 46px; padding: 5px 10px; }
+.feed-header-row { padding: 2px 0 8px; }
+.job-card { padding: 12px 14px; }
+.insp-head { margin-bottom: 8px; }
+.tl-ev { padding: 8px 10px; margin: 0 0 8px; }
+.tl-gb { display: none; }
+.tl-ev.hit { background: transparent; border-left-color: var(--fit-hi); }
+/* One accent for interactive text links in the feed chrome */
+.tl-link { color: var(--ink); }
+@media (max-width: 767px), (pointer: coarse) {
+  .fold-head, [data-testid="more-filters-btn"], .linkish { min-height: 44px; }
+}

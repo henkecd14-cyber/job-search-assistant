@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Fold } from "./Fold";
 
 type Row = { key: string; label: string; weight: number; value_pct: number; points: number; max_points: number; help: string; detail?: string };
 type Xray = {
@@ -40,7 +41,7 @@ export function FitXrayTab({ jobId }: { jobId: string }) {
         </div>
         <span className="xray-total" data-testid="xray-total">{f1(x.total)}<span className="muted"> / 100</span></span>
       </div>
-      <p className="small muted" style={{ margin: "0 0 8px" }}>Real component scores from the ranker, shown as points. Nothing is simulated.</p>
+      <p className="small muted" style={{ margin: "0 0 8px" }}>Points from the ranker for this posting.</p>
 
       <div className="xray-stack" data-testid="xray-stack" aria-label="Points by component">
         {x.components.map(c => (
@@ -91,10 +92,19 @@ export function FitXrayTab({ jobId }: { jobId: string }) {
           {x.clamped && <div className="small muted">Total was clamped to 0–100.</div>}
         </div>
       )}
-      <div className="small muted" style={{ marginTop: 10 }} data-testid="xray-other-note">
-        Other factors is the 10% slot. In the current scorer it is computed from the posting&apos;s pay (1.0 well above your floor, 0.8 meets it, 0.5 unlisted).
-        {x.stored_total != null && !x.reconciles && <> Stored score is {f1(x.stored_total)}; weights changed since it was computed.</>}
-      </div>
+      <Fold title="How this score is calculated" testId="fold-xray-method">
+        <div className="small muted" data-testid="xray-other-note">
+          Other factors is the 10% slot. In the current scorer it is computed from the posting&apos;s pay (1.0 well above your floor, 0.8 meets it, 0.5 unlisted).
+          {x.stored_total != null && !x.reconciles && <> Stored score is {f1(x.stored_total)}; weights changed since it was computed.</>}
+        </div>
+        {view === "formula" ? null : (
+          <div className="xray-formula" style={{ marginTop: 8 }}>
+            <code>{x.formula_template}</code>
+            <div className="kicker" style={{ marginTop: 8 }}>This job</div>
+            <code data-testid="xray-formula-job-copy">{x.formula}</code>
+          </div>
+        )}
+      </Fold>
     </div>
   );
 }
