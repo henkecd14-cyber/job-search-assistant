@@ -411,7 +411,7 @@ dl.facts dd { margin: 0; }
   position: sticky; top: 0; background: var(--bg);
 }
 .job-table td { padding: 0 6px; border-bottom: 1px solid var(--line); vertical-align: middle; height: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.job-table tr { cursor: pointer; height: 40px; }
+.job-table tr { cursor: pointer; height: auto; min-height: 40px; }
 .job-table tr:hover td { background: color-mix(in srgb, var(--subtle) 60%, transparent); }
 .job-table tr.sel td { background: var(--subtle); box-shadow: inset 2px 0 0 var(--fit-mid); }
 .job-table .co { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -841,10 +841,25 @@ a.btn { text-decoration: none; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; width: 100%; max-width: 100%;
   font-weight: 500; color: var(--ink);
 }
-.job-table .td-title .td-clip { font-weight: 600; }
+.job-table .td-title .td-clip {
+  font-weight: 600;
+  white-space: normal;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.3;
+  max-height: calc(1.3em * 2);
+  text-overflow: ellipsis;
+}
+.job-table td.td-title {
+  height: auto; min-height: 40px; max-width: none;
+  white-space: normal; overflow: hidden; vertical-align: middle;
+  padding-top: 4px; padding-bottom: 4px;
+}
 .job-table .td-fit .td-clip, .job-table .td-track .td-clip, .job-table .td-pay .td-clip { overflow: visible; }
 .job-table .td-match .td-clip { font-family: var(--font-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-.job-table tr { cursor: pointer; height: 40px; }
+.job-table tr { cursor: pointer; height: auto; min-height: 40px; }
 .job-table tr:hover td { background: color-mix(in srgb, var(--subtle) 60%, transparent); }
 .job-table tr.sel td { background: var(--subtle); box-shadow: inset 2px 0 0 var(--fit-mid); }
 .job-table tr:focus { outline: none; }
@@ -859,6 +874,8 @@ html.dark .job-table tr.sel td { box-shadow: inset 2px 0 0 var(--fit-hi); }
     min-height: 44px;
   }
   .job-table tr, .job-table td { height: 44px; min-height: 44px; }
+  .job-table tr { height: auto; }
+  .job-table td.td-title { height: auto; min-height: 44px; }
   .job-table th { height: 44px; }
   .col-resizer { width: 16px; }
 }

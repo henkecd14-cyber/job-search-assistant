@@ -39,3 +39,9 @@ def test_defaults_object_not_mutated():
     hidden = list(DEFAULT_UI_PREFS["hidden"])
     merge_ui_prefs({"hidden": ["pay"]})
     assert DEFAULT_UI_PREFS["hidden"] == hidden
+
+
+def test_title_and_contacted_width_floors():
+    p = merge_ui_prefs({"widths": {"title": 80, "contacted": 50}})
+    assert p["widths"]["title"] == 120
+    assert p["widths"]["contacted"] == 118

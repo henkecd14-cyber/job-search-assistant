@@ -28,7 +28,7 @@ export type ColDef = {
 export const TABLE_COLS: ColDef[] = [
   { id: "fit", label: "Fit", min: 56, def: 64, required: true, numeric: true, pinned: "left" },
   { id: "company", label: "Company", min: 80, def: 150, required: true },
-  { id: "title", label: "Role", min: 100, def: 260, required: true },
+  { id: "title", label: "Role", min: 120, def: 260, required: true },
   { id: "pay", label: "Salary", min: 72, def: 120, numeric: true },
   { id: "location", label: "Location", min: 64, def: 120 },
   { id: "posted", label: "Posted", min: 64, def: 96, numeric: true },
@@ -300,8 +300,12 @@ function layoutWidths(cols: ColDef[], widths: Record<ColId, number>, avail: numb
   }
   if (!(avail > 0)) return next;
   if (sum < avail) {
-    const grow = flex.find(c => c.id === "title") || flex[0];
-    if (grow) next[grow.id] += avail - sum;
+    // Default layout: Role absorbs leftover space. After a manual resize,
+    // keep the user's widths so Role can be dragged narrower than the leftover.
+    if (shrinkToFit) {
+      const grow = flex.find(c => c.id === "title") || flex[0];
+      if (grow) next[grow.id] += avail - sum;
+    }
     return next;
   }
   if (!shrinkToFit) return next;
@@ -474,7 +478,7 @@ export function JobTable({
 
   return (
     <div className={`job-table-wrap ${dragging ? "is-resizing" : ""}`} ref={wrapRef} data-testid="job-table">
-      <table className="job-table" style={{ width: "100%", minWidth: total }} role="presentation">
+      <table className="job-table" style={{ width: total, minWidth: total }} role="presentation">
         <colgroup>
           {prefs.visible.map(c => <col key={c.id} style={{ width: laid[c.id] }} data-col-id={c.id} />)}
         </colgroup>

@@ -23,11 +23,13 @@ export async function middleware(req: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ detail: "Unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } });
   }
-  const url = req.nextUrl.clone();
-  url.pathname = "/login";
-  url.search = "";
-  if (pathname !== "/") url.searchParams.set("next", pathname);
-  return NextResponse.redirect(url);
+  // Use the public Host header so a tunnel/proxy does not redirect to localhost:3010.
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  const proto = (req.headers.get("x-forwarded-proto") || req.nextUrl.protocol.replace(":", "")).split(",")[0].trim();
+  const dest = new URL("/login", host ? `${proto}://${host}` : req.nextUrl.origin);
+  dest.search = "";
+  if (pathname !== "/") dest.searchParams.set("next", pathname);
+  return NextResponse.redirect(dest);
 }
 
 export const config = {

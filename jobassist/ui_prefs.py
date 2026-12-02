@@ -60,7 +60,7 @@ def _clean_widths(raw) -> dict:
         # mins match the table (fixed action cols stay at 44)
         lo = 44 if k in ("email", "apply", "fit") else 56
         if k == "title":
-            lo = 100
+            lo = 120
         elif k == "company":
             lo = 80
         elif k == "fit":
