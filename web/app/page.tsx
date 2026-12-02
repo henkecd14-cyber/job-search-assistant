@@ -617,8 +617,8 @@ export default function Page() {
         <div className="sidebar-brand">
           {!sidebarCollapsed && (
             <div className="brand-title-wrap">
-              <div className="brand-name">Alex Rivera</div>
-              <div className="brand-sub">Job Assistant · local only</div>
+              <div className="brand-name">Job Assistant</div>
+              <div className="brand-sub">Local dashboard</div>
             </div>
           )}
           <button type="button" className="icon-btn" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} data-testid="sidebar-toggle" onClick={toggleSidebar}>
@@ -639,8 +639,8 @@ export default function Page() {
         </nav>
         <div className="sidebar-footer">
           {sidebarCollapsed && (
-            <div className="sidebar-profile" title="Alex Rivera">
-              <span className="avatar-monogram">CHR</span>
+            <div className="sidebar-profile" title="Job Assistant">
+              <span className="avatar-monogram">JA</span>
             </div>
           )}
         </div>

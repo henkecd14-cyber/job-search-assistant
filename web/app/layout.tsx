@@ -6,8 +6,8 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swa
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Job Search Assistant · Alex Rivera (local)",
-  description: "Ranks and explains job matches for Alex Rivera. Drafts and ranks only; never applies or sends.",
+  title: "Job Search Assistant",
+  description: "Ranks and explains job matches. Drafts and ranks only; never applies or sends.",
   robots: { index: false, follow: false },
 };
 

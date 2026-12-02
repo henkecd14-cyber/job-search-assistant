@@ -18,6 +18,7 @@ DEFAULT_UI_PREFS = {
         "pay": 120,
         "location": 120,
         "posted": 88,
+        "contacted": 130,
         "email": 44,
         "apply": 44,
         "status": 88,
@@ -25,11 +26,11 @@ DEFAULT_UI_PREFS = {
         "track": 72,
     },
     "sort": {"key": "fit", "dir": "desc"},
-    "filters": {"track": "", "status": "", "source": "", "q": "", "passed": "1", "gap": "", "employer": ""},
+    "filters": {"track": "", "status": "", "source": "", "q": "", "passed": "1", "gap": "", "employer": "", "inbox": "", "contacted": ""},
     "theme": "dark",
     "sidebarCollapsed": True,
-    "tab": "overview",
-    "nav": "feed",
+    "tab": "fit",
+    "nav": "jobs",
     "sel": None,
 }
 
@@ -64,6 +65,8 @@ def _clean_widths(raw) -> dict:
             lo = 90
         elif k == "fit":
             lo = 56
+        elif k == "contacted":
+            lo = 88
         out[k] = max(lo, n)
     # keep any extra width keys a future client stored
     for k, v in raw.items():
@@ -76,7 +79,7 @@ def _clean_widths(raw) -> dict:
 
 
 def _clean_hidden(raw) -> list:
-    allowed = {"pay", "location", "posted", "status", "match", "track"}
+    allowed = {"pay", "location", "posted", "contacted", "status", "match", "track"}
     # email/apply/fit/company/title are required — drop if a client sent them
     required = {"fit", "company", "title", "email", "apply"}
     if not isinstance(raw, list):
@@ -107,6 +110,36 @@ def _clean_filters(raw) -> dict:
     return base
 
 
+
+TAB_ALIASES = {
+    "overview": "fit", "xray": "fit", "evidence": "fit", "warnings": "fit",
+    "role": "fit", "friction": "fit", "fit": "fit",
+    "company": "company",
+    "interview": "prep", "timeline": "prep", "prep": "prep",
+    "outreach": "outreach",
+}
+
+
+def _normalize_workspace(out: dict) -> dict:
+    """Migrate saved nav/tab from earlier releases without wiping other prefs."""
+    filters = out.setdefault("filters", {})
+    if not isinstance(filters, dict):
+        filters = dict(DEFAULT_UI_PREFS["filters"])
+        out["filters"] = filters
+    nav = out.get("nav")
+    inbox = str(filters.get("inbox") or "")
+    if nav == "queue" and inbox in ("", "all"):
+        filters["inbox"] = "unreviewed"
+    elif nav == "saved" and inbox in ("", "all"):
+        filters["inbox"] = "saved"
+    out["nav"] = "jobs"
+    if filters.get("inbox") == "all":
+        filters["inbox"] = ""
+    tab = out.get("tab") or "fit"
+    out["tab"] = TAB_ALIASES.get(tab, tab if tab in ("fit", "company", "prep", "outreach") else "fit")
+    return out
+
+
 def merge_ui_prefs(*layers) -> dict:
     """Overlay layers left-to-right onto code defaults. Missing keys keep defaults; unknown keys are kept."""
     out = deepcopy(DEFAULT_UI_PREFS)
@@ -130,14 +163,14 @@ def merge_ui_prefs(*layers) -> dict:
                 out["sidebarCollapsed"] = bool(v)
             elif k == "tab" and isinstance(v, str) and v:
                 out["tab"] = v
-            elif k == "nav" and v in ("feed", "queue", "gaps", "saved"):
+            elif k == "nav" and v in ("jobs", "feed", "queue", "gaps", "saved"):
                 out["nav"] = v
             elif k == "sel":
                 out["sel"] = v if (isinstance(v, str) and v) else None
             elif k not in DEFAULT_UI_PREFS:
                 # forward-compat: never drop unknown keys
                 out[k] = v
-    return out
+    return _normalize_workspace(out)
 
 
 def read_ui_prefs(conn, user_id: str = DEFAULT_USER) -> dict:

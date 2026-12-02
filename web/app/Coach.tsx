@@ -188,7 +188,7 @@ export function CoachPanel({
       {show("outreach") && outreach && !outreach.error && (
         <div className="coach-block" data-testid="outreach-drafts">
           <div className="bar-row"><h3 style={{ margin: 0 }}>Outreach drafts</h3><Badge kind="ai" /></div>
-          <div className="small muted">Written for Alex Rivera. No phone number is included. Copy, edit, and send yourself — the assistant never sends mail or LinkedIn messages.</div>
+          <div className="small muted">No phone number is included. Copy, edit, and send yourself — the assistant never sends mail or LinkedIn messages.</div>
           {outreach.cold_email && <Draft title="Cold email to the hiring manager" subject={outreach.cold_email.subject} body={outreach.cold_email.body} timing={outreach.cold_email.timing} />}
           {outreach.linkedin_note && (
             <Draft

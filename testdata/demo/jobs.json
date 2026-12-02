@@ -1,0 +1,32 @@
+[
+  {
+    "id": "demo:acme-ai-engineer",
+    "company": "Northwind Labs",
+    "title": "AI Engineer",
+    "location": "Remote (US)",
+    "posted_at": "2026-11-20",
+    "pay_min": 160000,
+    "pay_max": 190000,
+    "url": "https://example.com/jobs/ai-engineer"
+  },
+  {
+    "id": "demo:harbor-ml",
+    "company": "Harbor Analytics",
+    "title": "Machine Learning Engineer",
+    "location": "Remote (US)",
+    "posted_at": "2026-11-18",
+    "pay_min": 150000,
+    "pay_max": 180000,
+    "url": "https://example.com/jobs/ml-engineer"
+  },
+  {
+    "id": "demo:contoso-agent",
+    "company": "Contoso Systems",
+    "title": "Agentic Automation Developer",
+    "location": "Remote (US)",
+    "posted_at": "2026-11-12",
+    "pay_min": 155000,
+    "pay_max": 185000,
+    "url": "https://example.com/jobs/agentic-automation"
+  }
+]

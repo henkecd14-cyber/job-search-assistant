@@ -80,7 +80,16 @@ def init_schema(conn):
     from .usage import ensure_table
     ensure_table(conn)
     from .ui_prefs import ensure_ui_prefs
+    from .contact_events import ensure_contact_events, sync_sent_mail
+    from .company_card import ensure_company_enrichment
+    from .config import get_config
     ensure_ui_prefs(conn)
+    ensure_contact_events(conn)
+    ensure_company_enrichment(conn)
+    try:
+        sync_sent_mail(conn, get_config().fixtures_dir)
+    except Exception:
+        pass
 
 
 def ensure_settings(conn):
@@ -100,7 +109,16 @@ def ensure_settings(conn):
     from .usage import ensure_table
     ensure_table(conn)
     from .ui_prefs import ensure_ui_prefs
+    from .contact_events import ensure_contact_events, sync_sent_mail
+    from .company_card import ensure_company_enrichment
+    from .config import get_config
     ensure_ui_prefs(conn)
+    ensure_contact_events(conn)
+    ensure_company_enrichment(conn)
+    try:
+        sync_sent_mail(conn, get_config().fixtures_dir)
+    except Exception:
+        pass
 
 
 def read_settings(conn):

@@ -3,6 +3,7 @@ daily digest (local PDF only), follow-up dates, recruiter-email matching.
 
 None of these send email, submit applications, or set status=applied.
 """
+from .owner import owner
 import json, re, statistics
 from collections import Counter, defaultdict
 from datetime import date
@@ -445,7 +446,7 @@ def write_digest_pdf(conn, cfg, out_path=None):
 
     doc = SimpleDocTemplate(str(out_path), pagesize=letter, leftMargin=0.6*inch, rightMargin=0.6*inch,
                             topMargin=0.62*inch, bottomMargin=0.42*inch,
-                            title=f"Daily Shortlist — {nice}", author="Alex Rivera")
+                            title=f"Daily Shortlist — {nice}", author=owner()["name"])
     doc.build(story, onFirstPage=frame, onLaterPages=frame)
     return {"path": str(out_path), "n": len(rows), "scope": summary["new_short"], "day": day,
             "emailed": False, "summary": {k: summary[k] for k in ("scanned", "passing", "listed", "estimated", "watch_top", "top_gaps", "new_short")}}

@@ -3,10 +3,10 @@
 Company facts are taken only from public sources (or a cached row) and are stored
 with source links. Missing fields stay null — nothing is invented.
 
-Interview prep and outreach emails are AI-generated (Gemini by default) from her
-real resume/build lines plus the job and any sourced company facts. They are
-drafts only: there is no send path. The signature uses Alex Rivera and
-never includes a phone number.
+Interview prep and outreach emails are AI-generated from the owner's
+resume/build lines plus the job and any sourced company facts. They are
+drafts only: there is no send path. The signature uses the local owner
+profile and never includes a phone number.
 """
 from __future__ import annotations
 
@@ -21,10 +21,14 @@ from .normalize import norm_company, PHONE
 from .policy import PHONE as POLICY_PHONE
 from .skills import TAXONOMY
 from .score import load_profile_lines
+from .owner import owner
 
-OWNER = "Alex Rivera"
-OWNER_EMAIL = "alex@example.com"
-OWNER_PLACE = "Troy, NY (Remote)"
+def _id():
+    return owner()
+
+OWNER = owner()["name"]
+OWNER_EMAIL = owner()["email"]
+OWNER_PLACE = owner()["place"]
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS company_profiles (
@@ -346,7 +350,7 @@ STAR talking points must be grounded in the provided background (real metrics on
 OUTREACH_SYS = f"""You write outreach drafts for {OWNER} ({OWNER_EMAIL}, {OWNER_PLACE}).
 Drafts only — nothing is sent. Never include a phone number. Do not invent facts, employers, or metrics.
 Be short, specific, and confident. Each message needs one concrete proof point from the provided background and a clear ask.
-Use her full name, Alex Rivera, in signatures. Email is OK; no phone, no 'cell', no 'mobile'.
+Use the owner's full name, {OWNER}, in signatures. Email is OK; no phone, no 'cell', no 'mobile'.
 Return JSON:
 {{
   "cold_email": {{"subject": "", "body": "", "timing": "when to send and why"}},

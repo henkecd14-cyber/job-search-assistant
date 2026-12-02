@@ -16,9 +16,21 @@ from .glossary import family_of, glossary_payload
 from .normalize import norm_company
 from .contacts import contact_map, posting_url
 from .ui_prefs import read_ui_prefs, write_ui_prefs, DEFAULT_USER, merge_ui_prefs
+from .contact_events import (
+    latest_by_job, events_for_job, add_manual_event, delete_manual_event,
+    sync_sent_mail, serialize_event, CHANNELS, _parse_dt,
+)
+from .company_card import build_company_card
+from .auth import (
+    auth_middleware, check_password, issue_token, set_session_cookie,
+    clear_session_cookie, request_authorized, record_failure,
+    password_configured,
+)
+from .owner import owner
 
-app = FastAPI(title="Job search assistant (local)")
+app = FastAPI(title="Job search assistant (local)", docs_url=None, redoc_url=None, openapi_url=None)
 _run_lock = threading.Lock()
+app.middleware("http")(auth_middleware)
 
 
 @app.on_event("startup")
@@ -56,7 +68,7 @@ def _skill_tags(fit, n=3):
     return tags
 
 
-def _summary(r, staffing=None, contacts=None):
+def _summary(r, staffing=None, contacts=None, contacted=None):
     fit = r.get("fit") or {}
     rat = fit.get("rationale") or {}
     key = norm_company(r["company"] or "")
@@ -81,8 +93,52 @@ def _summary(r, staffing=None, contacts=None):
             "skills": _skill_tags(fit),
             "gap_skills": [g.get("skill") for g in (fit.get("gaps") or []) if g.get("skill")],
             "n_tools": fit.get("n_tools"),
-            "is_staffing": is_staffing}
+            "is_staffing": is_staffing,
+            "contacted": contacted if contacted else {"yes": False, "label": "No"}}
 
+
+
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+
+class LoginIn(BaseModel):
+    password: str
+
+
+@app.post("/api/login")
+def api_login(body: LoginIn, request: Request):
+    """Set a session cookie. Does not send mail or expose job data."""
+    if not password_configured():
+        raise HTTPException(503, "Dashboard password is not configured.")
+    if not check_password(body.password or ""):
+        record_failure()
+        raise HTTPException(401, "Incorrect password")
+    resp = JSONResponse({"ok": True})
+    set_session_cookie(resp, request, issue_token())
+    return resp
+
+
+@app.post("/api/logout")
+def api_logout():
+    resp = JSONResponse({"ok": True})
+    clear_session_cookie(resp)
+    return resp
+
+
+@app.get("/api/auth/session")
+def api_session(request: Request):
+    if request_authorized(request):
+        return {"ok": True}
+    raise HTTPException(401, "Unauthorized")
+
+
+@app.get("/api/me")
+def api_me():
+    """Display name for the signed-in owner. Email is not included."""
+    o = owner()
+    return {"name": o["name"], "short_name": o["short_name"], "place": o["place"]}
 
 
 @app.get("/api/health")
@@ -164,7 +220,8 @@ def jobs(track: str | None = None, status: str | None = None, passed: int = 1, q
                             WHERE {' AND '.join(where)} ORDER BY j.fit_score DESC NULLS LAST LIMIT %s""", (*args, limit)).fetchall()
     staffing = _staffing_map(c)
     contacts = contact_map(c, get_config().fixtures_dir)
-    return [_summary(r, staffing, contacts) for r in rows]
+    contacted = latest_by_job(c, [r["id"] for r in rows])
+    return [_summary(r, staffing, contacts, contacted.get(r["id"])) for r in rows]
 
 
 @app.get("/api/jobs/{job_id:path}")
@@ -175,12 +232,15 @@ def job(job_id: str):
         raise HTTPException(404, "not found")
     hist = c.execute("SELECT from_status, to_status, actor, note, at FROM status_events WHERE job_id=%s ORDER BY at", (job_id,)).fetchall()
     sights = c.execute("SELECT source, source_id, url, seen_at FROM job_sightings WHERE job_id=%s ORDER BY seen_at", (job_id,)).fetchall()
-    out = _summary(r, _staffing_map(c), contact_map(c, get_config().fixtures_dir))
+    latest = latest_by_job(c, [job_id])
+    out = _summary(r, _staffing_map(c), contact_map(c, get_config().fixtures_dir), latest.get(job_id))
     from . import enhance
     recs = enhance.match_recruiters(c, r)
+    evs = events_for_job(c, job_id, r["company"])
     out.update({"description": (r["description"] or "")[:9000], "fit": r["fit"], "filter_flags": r["filter_flags"], "note": r["note"],
                 "follow_up_on": str(r["follow_up_on"]) if r.get("follow_up_on") else None, "follow_up_note": r.get("follow_up_note"),
                 "recruiters": recs,
+                "contact_events": [serialize_event(e) for e in evs],
                 "history": [dict(h, at=str(h["at"])) for h in hist], "sightings": [dict(s, seen_at=str(s["seen_at"])) for s in sights]})
     return out
 
@@ -587,3 +647,121 @@ def post_ui_prefs(body: UiPrefsIn):
     """Merge (or replace, if requested) UI prefs. Never drops unknown keys. Does not email or apply."""
     uid = (body.user_id or DEFAULT_USER).strip() or DEFAULT_USER
     return write_ui_prefs(_c(), body.prefs or {}, user_id=uid, replace=bool(body.replace))
+
+
+class ContactIn(BaseModel):
+    job_id: str | None = None
+    company: str | None = None
+    occurred_at: str | None = None  # YYYY-MM-DD or ISO; never invented
+    channel: str
+    note: str | None = None
+
+
+@app.get("/api/contacts")
+def get_contacts(job_id: str | None = None, company: str | None = None):
+    """List stored contact events. Read-only."""
+    if not job_id and not company:
+        raise HTTPException(400, "job_id or company is required")
+    c = _c()
+    evs = events_for_job(c, job_id or "", company)
+    latest = latest_by_job(c, [job_id] if job_id else [])
+    return {
+        "events": [serialize_event(e) for e in evs],
+        "contacted": latest.get(job_id) if job_id else None,
+        "channels": list(CHANNELS),
+    }
+
+
+@app.post("/api/contacts")
+def post_contact(body: ContactIn):
+    """Manually log a contact event. Does not send mail or apply."""
+    dt = _parse_dt(body.occurred_at or "")
+    if not dt:
+        # Date-only from the details form is midnight local, stored as date at noon UTC-ish via timezone.
+        from datetime import datetime, timezone
+        raw = (body.occurred_at or "").strip()
+        if len(raw) == 10:
+            try:
+                dt = datetime.fromisoformat(raw).replace(tzinfo=timezone.utc)
+            except ValueError:
+                dt = None
+    if not dt:
+        raise HTTPException(400, "A real date is required (YYYY-MM-DD).")
+    try:
+        ev = add_manual_event(
+            _c(),
+            job_id=body.job_id,
+            company=body.company,
+            occurred_at=dt,
+            channel=body.channel,
+            note=body.note or "",
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "event": serialize_event(ev)}
+
+
+@app.post("/api/contacts/delete")
+def post_delete_contact(body: dict):
+    """Remove a manual contact event only. Auto-detected mail events stay."""
+    event_id = body.get("id") if isinstance(body, dict) else None
+    try:
+        event_id = int(event_id)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "id is required")
+    if not delete_manual_event(_c(), event_id):
+        raise HTTPException(404, "Manual event not found")
+    return {"ok": True}
+
+
+@app.post("/api/contacts/sync")
+def post_sync_contacts():
+    """Re-scan local sent-mail fixtures (read-only). Does not send or fetch live mail."""
+    cfg = get_config()
+    stats = sync_sent_mail(_c(), cfg.fixtures_dir)
+    return {"ok": True, **stats}
+
+
+@app.get("/api/company-card")
+def get_company_card(company: str):
+    """Sourced company card from stored profiles, jobs, and contacts. Does not invent or auto-research."""
+    if not (company or "").strip():
+        raise HTTPException(400, "company is required")
+    c = _c()
+    card = build_company_card(c, company, get_config().fixtures_dir)
+    try:
+        c.commit()
+    except Exception:
+        pass
+    return card
+
+
+class CompanyLookupIn(BaseModel):
+    company: str
+
+
+@app.post("/api/company-card")
+def post_company_card(body: CompanyLookupIn):
+    """User-initiated look-up: research public pages, then rebuild the sourced card. Does not invent."""
+    name = (body.company or "").strip()
+    if not name:
+        raise HTTPException(400, "company is required")
+    from .coach import research_company
+    cfg = get_config()
+    c = _c()
+    try:
+        research_company(c, name, cfg)
+    except Exception as e:
+        # Still return whatever is already stored.
+        card = build_company_card(c, name, cfg.fixtures_dir)
+        try:
+            c.commit()
+        except Exception:
+            pass
+        return {"ok": False, "error": str(e), **card}
+    card = build_company_card(c, name, cfg.fixtures_dir)
+    try:
+        c.commit()
+    except Exception:
+        pass
+    return {"ok": True, **card}

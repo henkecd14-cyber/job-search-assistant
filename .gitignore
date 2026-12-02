@@ -1,13 +1,42 @@
+# Secrets and local env — never commit
+.secrets/
 .env
 .env.*
 !.env.example
+
+# Local runtime / data (real jobs, mail, contacts live in Postgres + these folders)
+fixtures/
+profile/
+applications/
+ui-screenshots/
+state/
+*.log
+*.pids
+
+# Personal or internal documents and captured dashboards
+*.pdf
+docs/*.pdf
+docs/*.png
+docs/*.html
+!docs/images/
+!docs/images/**
+
+design/**/shots/
+design/*.png
+
+# Tooling
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 node_modules/
 web/.next/
-state/
-*.log
-*.pids
-design/nlm_prototype/*.html
+web/tsconfig.tsbuildinfo
+
+# Local personal document generators and leftovers (not part of the public tree)
+guide-src/
+/build_*_pdf.py
+/Geneva_*.png
+/Job_*.png
+/Job_Search_*.png
+design/nlm_prototype/
