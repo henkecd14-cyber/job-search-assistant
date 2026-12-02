@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS contact_events (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (source, external_id)
 );
+ALTER TABLE contact_events ADD COLUMN IF NOT EXISTS link TEXT;
 CREATE INDEX IF NOT EXISTS contact_events_job_idx
     ON contact_events (job_id, occurred_at DESC)
     WHERE job_id IS NOT NULL;
@@ -64,7 +65,12 @@ def ensure_contact_events(conn) -> None:
 
 
 def _email(raw: str) -> str:
-    return (parse_from_header(raw or "")[1] or "").strip().lower()
+    parsed = parse_from_header(raw or "") or {}
+    email = parsed.get("email") if isinstance(parsed, dict) else ""
+    if not email and "@" in (raw or ""):
+        m = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", raw)
+        email = m.group(0) if m else ""
+    return (email or "").strip().lower()
 
 
 def _domain(email: str) -> str:
@@ -161,20 +167,22 @@ def _job_maps(conn) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
     by_host: dict[str, list[dict]] = {}
     rows = conn.execute(
         """
-        SELECT j.id, j.company, j.title, j.url,
-               p.payload AS profile
+        SELECT j.id, j.company, j.title, j.canonical_url AS url
         FROM jobs j
-        LEFT JOIN company_profiles p ON p.company_key = lower(btrim(j.company))
         """
     ).fetchall()
+    profiles = {
+        r["company_key"]: r["profile"]
+        for r in conn.execute("SELECT company_key, profile FROM company_profiles").fetchall()
+    }
     # contact emails from applications payload? from earlier contact_map
     from .contacts import contact_map, posting_url
     from .config import get_config
     cfg = get_config()
-    cmap = contact_map(cfg.fixtures)
+    cmap = contact_map(conn, str(cfg.fixtures_dir))
     for r in rows:
         rec = dict(r)
-        prof = rec.get("profile") or {}
+        prof = profiles.get(norm_company(rec.get("company") or "")) or {}
         if isinstance(prof, str):
             try:
                 prof = json.loads(prof)
@@ -189,7 +197,40 @@ def _job_maps(conn) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
         host = _website_host(rec["website"])
         if host and host not in SELF_DOMAINS:
             by_host.setdefault(host, []).append(rec)
+        # Company-name token as a domain label (e.g. "Acme Software" ->
+        # acmesoft*). Used only when the recipient domain starts with it.
+        tok = _name_token(rec.get("company") or "")
+        if tok:
+            by_host.setdefault("~" + tok, []).append(rec)
     return by_email, by_host
+
+
+_STOP = {"the", "inc", "llc", "ltd", "corp", "corporation", "co", "company", "group",
+         "solutions", "technologies", "technology", "systems", "services", "consulting",
+         "global", "software", "labs", "ai", "data", "usa", "us", "international"}
+
+
+def _name_token(company: str) -> str:
+    """First distinctive name word plus the next word ("acme|software")."""
+    words = [w for w in re.split(r"[^a-z0-9]+", (company or "").lower()) if w]
+    first = [w for w in words if w not in _STOP]
+    if not first or len(first[0]) < 4:
+        return ""
+    i = words.index(first[0])
+    nxt = words[i + 1] if i + 1 < len(words) else ""
+    return f"{first[0]}|{nxt}"
+
+
+def _label_matches(label: str, token: str) -> bool:
+    """Domain label is the name word, optionally followed by a prefix of the next word.
+
+    acmesoft ~ "Acme Software"; northstaritinc !~ "Northstar Airlines".
+    """
+    head, _, nxt = token.partition("|")
+    if not label.startswith(head):
+        return False
+    rest = label[len(head):]
+    return rest == "" or (len(rest) >= 3 and bool(nxt) and nxt.startswith(rest))
 
 
 def match_sent_message(
@@ -211,6 +252,7 @@ def match_sent_message(
     ext = str(msg.get("id") or "").strip()
     if not ext:
         return []
+    link = (msg.get("link") or "").strip() or None
 
     matches: list[dict[str, Any]] = []
     seen_jobs: set[str] = set()
@@ -231,6 +273,7 @@ def match_sent_message(
                 "external_id": ext,
                 "to_email": to,
                 "subject": subj,
+                "link": link,
             })
         # Company website domain equals the recipient domain — only if
         # exactly one job at that host, or the subject mentions the title.
@@ -238,6 +281,12 @@ def match_sent_message(
         if host in SELF_DOMAINS or host.endswith(".dice.com") or host == "dice.com":
             continue
         candidates = by_host.get(host) or []
+        if not candidates:
+            label = host.split(".")[0]
+            for key, jobs in by_host.items():
+                if key.startswith("~") and _label_matches(label, key[1:]):
+                    candidates = jobs
+                    break
         if not candidates:
             continue
         picked = []
@@ -262,6 +311,7 @@ def match_sent_message(
                 "external_id": ext,
                 "to_email": to,
                 "subject": subj,
+                "link": link,
             })
         for job in picked:
             seen_jobs.add(job["id"])
@@ -276,6 +326,7 @@ def match_sent_message(
                 "external_id": f"{ext}#{job['id']}" if len(picked) > 1 else ext,
                 "to_email": to,
                 "subject": subj,
+                "link": link,
             })
 
     # Sent to an unknown address: keep a company-less event only if we
@@ -293,6 +344,7 @@ def match_sent_message(
             "external_id": ext,
             "to_email": to,
             "subject": subj,
+            "link": link,
         })
     return matches
 
@@ -302,8 +354,8 @@ def _upsert_event(conn, ev: dict[str, Any]) -> None:
         """
         INSERT INTO contact_events
             (job_id, company, company_key, occurred_at, channel, note,
-             source, external_id, to_email, subject)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+             source, external_id, to_email, subject, link)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
         ON CONFLICT (source, external_id) DO UPDATE SET
             job_id = COALESCE(EXCLUDED.job_id, contact_events.job_id),
             company = COALESCE(EXCLUDED.company, contact_events.company),
@@ -311,7 +363,8 @@ def _upsert_event(conn, ev: dict[str, Any]) -> None:
             occurred_at = EXCLUDED.occurred_at,
             channel = EXCLUDED.channel,
             to_email = COALESCE(EXCLUDED.to_email, contact_events.to_email),
-            subject = COALESCE(EXCLUDED.subject, contact_events.subject)
+            subject = COALESCE(EXCLUDED.subject, contact_events.subject),
+            link = COALESCE(EXCLUDED.link, contact_events.link)
         """,
         (
             ev.get("job_id"),
@@ -324,6 +377,7 @@ def _upsert_event(conn, ev: dict[str, Any]) -> None:
             ev.get("external_id"),
             ev.get("to_email"),
             ev.get("subject"),
+            ev.get("link"),
         ),
     )
 
@@ -353,6 +407,7 @@ def add_manual_event(
     occurred_at: datetime,
     channel: str,
     note: str = "",
+    link: str | None = None,
 ) -> dict[str, Any]:
     if channel not in CHANNELS:
         raise ValueError("channel must be Email, LinkedIn, Applied, or Call")
@@ -370,6 +425,7 @@ def add_manual_event(
         "external_id": ext,
         "to_email": None,
         "subject": None,
+        "link": (link or "").strip() or None,
     }
     _upsert_event(conn, ev)
     conn.commit()
@@ -423,7 +479,7 @@ def latest_by_job(conn, job_ids: list[str]) -> dict[str, dict[str, Any]]:
     rows = conn.execute(
         """
         SELECT DISTINCT ON (job_id)
-            job_id, occurred_at, channel, source, to_email, subject, note, id
+            job_id, occurred_at, channel, source, to_email, subject, note, id, link
         FROM contact_events
         WHERE job_id = ANY(%s)
         ORDER BY job_id, occurred_at DESC, id DESC
@@ -441,6 +497,7 @@ def latest_by_job(conn, job_ids: list[str]) -> dict[str, dict[str, Any]]:
             "label": format_contact_label(dt, r["channel"]),
             "source": r["source"],
             "event_id": r["id"],
+            "link": r["link"],
         }
     return out
 
@@ -462,4 +519,5 @@ def serialize_event(ev: dict[str, Any]) -> dict[str, Any]:
         "subject": ev.get("subject") or "",
         "label": format_contact_label(dt, ev.get("channel") or "Email") if isinstance(dt, datetime) else "Yes",
         "manual": (ev.get("source") == "manual"),
+        "link": ev.get("link"),
     }

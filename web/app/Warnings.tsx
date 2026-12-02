@@ -36,7 +36,7 @@ export function WarningsTab({ jobId }: { jobId: string }) {
   return (
     <div data-testid="tab-panel-warnings" className="warns">
       <div className="bar-row" style={{ marginBottom: 4 }}>
-        <h3 className="text-sm font-medium m-0">Friction warnings</h3>
+        <h3 className="text-sm font-medium m-0">Warnings</h3>
         <span className="tl-count" data-testid="warn-count">{list.length} {list.length === 1 ? "warning" : "warnings"}</span>
       </div>
       {!list.length && <div className="small muted tl-empty" data-testid="warn-empty">No friction warnings for this job. Nothing in its stored score, pay, or posting data needs a flag.</div>}

@@ -10,6 +10,9 @@ export type CompanyCard = {
   hq?: string | null;
   website?: string | null;
   blurb?: string | null;
+  funding?: string | null;
+  glassdoor_rating?: number | null;
+  glassdoor_reviews?: number | null;
   jobs?: number;
   best_fit?: number | null;
 };
@@ -66,7 +69,7 @@ export function CompanyHover({
 
   const site = safeHttp(card?.website);
   const name = (card?.display_name || company || "").trim();
-  const hasFacts = !!(card && (card.industry || card.size || card.hq || site || card.blurb));
+  const hasFacts = !!(card && (card.industry || card.size || card.hq || site || card.blurb || card.funding || card.glassdoor_rating));
   const jobs = card?.jobs;
   const best = card?.best_fit;
 
@@ -100,13 +103,15 @@ export function CompanyHover({
               {card?.industry && <><dt>Industry</dt><dd>{card.industry}</dd></>}
               {card?.size && <><dt>Size</dt><dd>{card.size}</dd></>}
               {card?.hq && <><dt>HQ</dt><dd>{card.hq}</dd></>}
+              {card?.glassdoor_rating != null && <><dt>Glassdoor</dt><dd>{Number(card.glassdoor_rating).toFixed(1)} / 5{card.glassdoor_reviews ? ` · ${card.glassdoor_reviews.toLocaleString("en-US")} reviews` : ""}</dd></>}
               {site && <><dt>Website</dt><dd><a href={site} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}>{site.replace(/^https?:\/\//i, "").replace(/\/$/, "")}</a></dd></>}
             </dl>
           )}
           {card?.blurb && <p className="co-blurb">{card.blurb}</p>}
+          {card?.funding && <p className="co-blurb small muted">{card.funding}</p>}
           {(jobs != null || best != null) && (
             <div className="hc-extra">
-              {jobs != null ? `${jobs} role${jobs === 1 ? "" : "s"} in your tracker` : ""}
+              {jobs != null ? `${jobs} job${jobs === 1 ? "" : "s"} in your list` : ""}
               {best != null ? `${jobs != null ? " · " : ""}best fit ${Number(best).toFixed(1)}` : ""}
             </div>
           )}
@@ -116,7 +121,7 @@ export function CompanyHover({
             </button>
           )}
           {!hasFacts && !card?.blurb && (
-            <p className="small muted" style={{ margin: "6px 0 0" }}>No stored company profile yet. Open the job to prepare a brief.</p>
+            <p className="small muted" style={{ margin: "6px 0 0" }}>No public company details found yet.</p>
           )}
         </div>,
         document.body,

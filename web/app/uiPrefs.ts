@@ -8,6 +8,7 @@ export type UiView = "table" | "cards";
 export type UiSort = { key: string; dir: "asc" | "desc" };
 export type UiFilters = {
   track: string; status: string; source: string; q: string; passed: string; gap: string; employer: string;
+  inbox: string; contacted: string;
 };
 
 export type UiPrefs = {
@@ -19,7 +20,7 @@ export type UiPrefs = {
   theme: "dark" | "light";
   sidebarCollapsed: boolean;
   tab: string;
-  nav: "feed" | "queue" | "gaps" | "saved";
+  nav: "jobs" | "gaps" | "saved";
   sel: string | null;
   [key: string]: unknown;
 };
@@ -28,20 +29,20 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   view: "table",
   hidden: ["status", "match", "track"],
   widths: {
-    company: 150, title: 260, fit: 64, pay: 120, location: 120, posted: 88,
+    company: 150, title: 260, fit: 64, pay: 120, location: 120, posted: 96, contacted: 140,
     email: 44, apply: 44, status: 88, match: 80, track: 72,
   },
   sort: { key: "fit", dir: "desc" },
-  filters: { track: "", status: "", source: "", q: "", passed: "1", gap: "", employer: "" },
+  filters: { track: "", status: "", source: "", q: "", passed: "1", gap: "", employer: "", inbox: "", contacted: "" },
   theme: "dark",
   sidebarCollapsed: true,
-  tab: "overview",
-  nav: "feed",
+  tab: "fit",
+  nav: "jobs",
   sel: null,
 };
 
 const REQUIRED = new Set(["fit", "company", "title", "email", "apply"]);
-const HIDABLE = new Set(["pay", "location", "posted", "status", "match", "track"]);
+const HIDABLE = new Set(["pay", "location", "posted", "contacted", "status", "match", "track"]);
 
 function asRecord(v: unknown): Record<string, unknown> {
   return v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
@@ -84,8 +85,11 @@ export function mergeUiPrefs(...layers: Array<unknown>): UiPrefs {
     if (L.view === "cards" || L.view === "table") out.view = L.view;
     if (L.theme === "light" || L.theme === "dark") out.theme = L.theme;
     if (typeof L.sidebarCollapsed === "boolean") out.sidebarCollapsed = L.sidebarCollapsed;
-    if (typeof L.tab === "string" && L.tab) out.tab = L.tab;
-    if (L.nav === "feed" || L.nav === "queue" || L.nav === "gaps" || L.nav === "saved") out.nav = L.nav;
+    if (typeof L.tab === "string" && L.tab) out.tab = ({ overview: "fit", xray: "fit", evidence: "fit", warnings: "fit", timeline: "prep", role: "fit", interview: "prep" } as Record<string, string>)[L.tab] || L.tab;
+    // Ranked Feed and Queue merged into one "jobs" list; "queue" becomes the Not reviewed filter.
+    if (L.nav === "queue") { out.nav = "jobs"; out.filters = { ...out.filters, inbox: "unreviewed" }; }
+    else if (L.nav === "feed" || L.nav === "jobs") out.nav = "jobs";
+    else if (L.nav === "gaps" || L.nav === "saved") out.nav = L.nav;
     if (L.sel === null || typeof L.sel === "string") out.sel = L.sel ? L.sel : null;
     for (const [k, v] of Object.entries(L)) {
       if (!(k in DEFAULT_UI_PREFS)) (out as Record<string, unknown>)[k] = v;

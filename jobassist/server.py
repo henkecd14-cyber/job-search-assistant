@@ -79,7 +79,9 @@ def _summary(r, staffing=None, contacts=None, contacted=None):
             "track": r["track"], "filter_pass": r["filter_pass"], "fit_score": _num(r["fit_score"]), "sources": r["sources"],
             "status": r.get("status"), "url": r["canonical_url"], "apply_url": posting_url(r["canonical_url"]),
             "contact_email": contact.get("email"), "contact_name": contact.get("name"),
+            "contact_source": contact.get("source"), "contact_source_url": contact.get("source_url"),
             "posted_at": str(r["posted_at"] or "")[:10],
+            "found_at": str(r["first_seen"] or "")[:10] if r.get("first_seen") else None,
             "have": fit.get("have"), "partial": fit.get("partial"), "gap": fit.get("gap"), "verdict": rat.get("verdict"),
             "sent_to_me": (r.get("raw") or {}).get("sent_to_me", False),
             "flags": [f["msg"] for f in r["filter_flags"] if f["ok"] is not True],
@@ -94,7 +96,29 @@ def _summary(r, staffing=None, contacts=None, contacted=None):
             "gap_skills": [g.get("skill") for g in (fit.get("gaps") or []) if g.get("skill")],
             "n_tools": fit.get("n_tools"),
             "is_staffing": is_staffing,
-            "contacted": contacted if contacted else {"yes": False, "label": "No"}}
+            "contacted": contacted if contacted else _applied_contact(r)}
+
+
+def _applied_contact(r):
+    """Her own status click (applied/interview/offer) counts as contact. Never set by the system."""
+    st = r.get("status")
+    if st in ("applied", "interview", "offer") and r.get("status_at"):
+        from .contact_events import format_contact_label, format_contact_date
+        dt = r["status_at"]
+        return {"yes": True, "date": str(dt)[:10], "date_label": format_contact_date(dt), "channel": "Applied",
+                "label": format_contact_label(dt, "Applied"), "source": "status", "link": posting_url(r.get("canonical_url"))}
+    return {"yes": False, "label": "No"}
+
+
+def _merged_contacts(c):
+    """Recruiter contacts: emails sent to her first, then emails published on the posting itself."""
+    out = {k: dict(v, source="Recruiter email to you") for k, v in contact_map(c, get_config().fixtures_dir).items()}
+    try:
+        for r in c.execute("SELECT DISTINCT ON (job_id) job_id, email, name, source_url, source_kind FROM public_contacts ORDER BY job_id, id").fetchall():
+            out.setdefault(r["job_id"], {"email": r["email"], "name": r["name"], "source": "Listed in the job post", "source_url": r["source_url"]})
+    except Exception:
+        pass
+    return out
 
 
 
@@ -216,10 +240,12 @@ def jobs(track: str | None = None, status: str | None = None, passed: int = 1, q
         )""")
         args.append(gap)
     c = _c()
-    rows = c.execute(f"""SELECT j.*, a.status, a.follow_up_on, a.follow_up_note FROM jobs j JOIN applications a ON a.job_id=j.id
+    rows = c.execute(f"""SELECT j.*, a.status, a.follow_up_on, a.follow_up_note,
+                            (SELECT max(at) FROM status_events se WHERE se.job_id=j.id AND se.to_status=a.status) AS status_at
+                            FROM jobs j JOIN applications a ON a.job_id=j.id
                             WHERE {' AND '.join(where)} ORDER BY j.fit_score DESC NULLS LAST LIMIT %s""", (*args, limit)).fetchall()
     staffing = _staffing_map(c)
-    contacts = contact_map(c, get_config().fixtures_dir)
+    contacts = _merged_contacts(c)
     contacted = latest_by_job(c, [r["id"] for r in rows])
     return [_summary(r, staffing, contacts, contacted.get(r["id"])) for r in rows]
 
@@ -227,13 +253,15 @@ def jobs(track: str | None = None, status: str | None = None, passed: int = 1, q
 @app.get("/api/jobs/{job_id:path}")
 def job(job_id: str):
     c = _c()
-    r = c.execute("SELECT j.*, a.status, a.note, a.follow_up_on, a.follow_up_note FROM jobs j JOIN applications a ON a.job_id=j.id WHERE j.id=%s", (job_id,)).fetchone()
+    r = c.execute("""SELECT j.*, a.status, a.note, a.follow_up_on, a.follow_up_note,
+        (SELECT max(at) FROM status_events se WHERE se.job_id=j.id AND se.to_status=a.status) AS status_at
+        FROM jobs j JOIN applications a ON a.job_id=j.id WHERE j.id=%s""", (job_id,)).fetchone()
     if not r:
         raise HTTPException(404, "not found")
     hist = c.execute("SELECT from_status, to_status, actor, note, at FROM status_events WHERE job_id=%s ORDER BY at", (job_id,)).fetchall()
     sights = c.execute("SELECT source, source_id, url, seen_at FROM job_sightings WHERE job_id=%s ORDER BY seen_at", (job_id,)).fetchall()
     latest = latest_by_job(c, [job_id])
-    out = _summary(r, _staffing_map(c), contact_map(c, get_config().fixtures_dir), latest.get(job_id))
+    out = _summary(r, _staffing_map(c), _merged_contacts(c), latest.get(job_id))
     from . import enhance
     recs = enhance.match_recruiters(c, r)
     evs = events_for_job(c, job_id, r["company"])
@@ -624,6 +652,12 @@ def company_cards():
             rec["hq"] = _txt("hq")
             rec["website"] = _txt("website")
             rec["blurb"] = _txt("what_they_do", "blurb")
+            rec["funding"] = _txt("funding_or_public")
+            gd = raw.get("glassdoor") if isinstance(raw.get("glassdoor"), dict) else None
+            rec["glassdoor_rating"] = gd.get("rating") if gd else None
+            rec["glassdoor_reviews"] = gd.get("n_reviews") if gd else None
+            rec["linkedin"] = _txt("linkedin_url")
+            rec["has_details"] = any(rec.get(k) for k in ("industry", "size", "hq", "website", "blurb", "funding", "glassdoor_rating"))
         by_name[name] = rec
     return {"companies": by_name}
 
@@ -655,6 +689,7 @@ class ContactIn(BaseModel):
     occurred_at: str | None = None  # YYYY-MM-DD or ISO; never invented
     channel: str
     note: str | None = None
+    link: str | None = None
 
 
 @app.get("/api/contacts")
@@ -695,6 +730,7 @@ def post_contact(body: ContactIn):
             occurred_at=dt,
             channel=body.channel,
             note=body.note or "",
+            link=body.link,
         )
     except ValueError as e:
         raise HTTPException(400, str(e))

@@ -130,8 +130,14 @@ def build_company_card(conn, company: str, fixtures_dir: str | None = None) -> d
     links = [c for c in (_classify_source(s) for s in raw_sources) if c]
 
     website = _safe_url(profile.get("website"))
+    boards = ("dice.com", "wellfound.com", "linkedin.com/jobs", "news.ycombinator.com", "efinancialcareers")
+    links = [l for l in links if not any(b in (l["url"] or "") for b in boards)]
     careers = next((l for l in links if l["kind"] == "careers"), None)
-    linkedin = next((l for l in links if l["kind"] == "linkedin"), None)
+    linkedin = next((l for l in links if l["kind"] == "linkedin" and "/company/" in l["url"]), None)
+    if _safe_url(profile.get("careers_url")):
+        careers = {"url": _safe_url(profile.get("careers_url"))}
+    if _safe_url(profile.get("linkedin_url")):
+        linkedin = {"url": _safe_url(profile.get("linkedin_url"))}
     # Official site from profile or a non-special source
     if not website:
         for l in links:
@@ -139,7 +145,10 @@ def build_company_card(conn, company: str, fixtures_dir: str | None = None) -> d
                 website = l["url"]
                 break
     news = []
-    for l in links:
+    for n_ in profile.get("news") or []:
+        if isinstance(n_, dict) and _safe_url(n_.get("url")) and len(news) < 3:
+            news.append({"title": n_.get("title") or "Article", "url": n_["url"], "source": n_.get("source"), "date": n_.get("date")})
+    for l in ([] if news else links):
         if l["kind"] == "news":
             news.append({"title": l["title"] or l["host"] or "Article", "url": l["url"], "source": l["host"]})
         if len(news) >= 3:
@@ -194,6 +203,24 @@ def build_company_card(conn, company: str, fixtures_dir: str | None = None) -> d
                 seen.add(c["email"])
                 contacts.append({"email": c["email"], "name": c.get("name"), "job_id": j["id"]})
 
+    # Emails published on their own postings or website (never guessed).
+    seen_c = {c["email"] for c in contacts}
+    try:
+        ids = [j["id"] for j in job_rows]
+        if ids:
+            for r in conn.execute("SELECT job_id, email, name, source_url, fetched_at FROM public_contacts WHERE job_id = ANY(%s) ORDER BY id", (ids,)).fetchall():
+                if r["email"] not in seen_c:
+                    seen_c.add(r["email"])
+                    contacts.append({"email": r["email"], "name": r["name"], "job_id": r["job_id"],
+                                     "source": "Listed in the job post", "source_url": r["source_url"], "checked": str(r["fetched_at"])[:10]})
+    except Exception:
+        pass
+    he = profile.get("hiring_email") if isinstance(profile.get("hiring_email"), dict) else None
+    if he and he.get("email") and he["email"] not in seen_c:
+        contacts.append({"email": he["email"], "name": None, "source": "Company website", "source_url": he.get("source_url"), "checked": he.get("fetched_at")})
+    for c_ in contacts:
+        c_.setdefault("source", "Recruiter email to you")
+
     source_recs = []
     seen_u = set()
     for l in links:
@@ -222,6 +249,7 @@ def build_company_card(conn, company: str, fixtures_dir: str | None = None) -> d
         "culture": culture,
         "news": news,
         "tech_stack": tech,
+        "tech_stack_source": _txt(profile.get("tech_stack_source")),
         "website": website,
         "careers": careers["url"] if careers else None,
         "linkedin": linkedin["url"] if linkedin else None,

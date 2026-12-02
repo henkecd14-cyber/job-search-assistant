@@ -9,7 +9,7 @@ export const HIDDEN_KEY = "jobassist.colHidden";
 export const SORT_KEY = "jobassist.tableSort";
 export const COLS_ONCE = "jobassist.colDefaults.v3";
 
-export type ColId = "company" | "title" | "fit" | "pay" | "location" | "posted" | "email" | "apply" | "status" | "match" | "track";
+export type ColId = "company" | "title" | "fit" | "pay" | "location" | "posted" | "contacted" | "email" | "apply" | "status" | "match" | "track";
 export type SortDir = "asc" | "desc";
 export type SortState = { key: ColId; dir: SortDir };
 
@@ -31,7 +31,8 @@ export const TABLE_COLS: ColDef[] = [
   { id: "title", label: "Role", min: 140, def: 260, required: true },
   { id: "pay", label: "Salary", min: 100, def: 120, numeric: true },
   { id: "location", label: "Location", min: 90, def: 120 },
-  { id: "posted", label: "Posted", min: 72, def: 88, numeric: true },
+  { id: "posted", label: "Posted", min: 72, def: 96, numeric: true },
+  { id: "contacted", label: "Contacted", min: 72, def: 140 },
   { id: "email", label: "Email", min: 44, def: 44, required: true, fixed: true, sortable: false },
   { id: "apply", label: "Apply", min: 44, def: 44, required: true, fixed: true, sortable: false },
   { id: "status", label: "Status", min: 72, def: 88 },
@@ -157,6 +158,14 @@ export function locationOf(j: any): string {
 /** Compact posted date from a real stored value only. Never invents a date. */
 export function postedOf(j: any): { label: string; sort: number | null; full: string } {
   const raw = j?.posted_at;
+  if ((raw == null || raw === "") && j?.found_at) {
+    const m = String(j.found_at).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+      const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+      const d = dt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      return { label: `Found ${d}`, sort: dt.getTime(), full: `No posted date published. First seen in your feed ${d}.` };
+    }
+  }
   if (raw == null || raw === "") return { label: "—", sort: null, full: "Posted date unknown" };
   const s = String(raw).trim();
   if (!s) return { label: "—", sort: null, full: "Posted date unknown" };
@@ -189,6 +198,7 @@ function sortValue(j: any, key: ColId): string | number | null {
   if (key === "location") return locationOf(j);
   if (key === "posted") return postedOf(j).sort;
   if (key === "track") return j.track || "";
+  if (key === "contacted") return j.contacted?.yes ? (j.contacted.date || "1") : "";
   if (key === "status") return j.status || "new";
   return null;
 }
@@ -318,18 +328,40 @@ function RowEmail({ job }: { job: any }) {
   const email = typeof job.contact_email === "string" ? job.contact_email.trim() : "";
   const name = (job.contact_name || "").trim();
   if (!email || !email.includes("@")) {
+    const company = String(job.company || "").replace(/^\(recruiter:\s*/i, "").replace(/\)$/, "");
+    const href = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${company} recruiter`)}`;
+    const label = "No public email. Find a recruiter on LinkedIn";
     return (
-      <button type="button" className="row-action" data-testid="btn-row-email" disabled title="No contact on file" aria-label="No contact on file">
+      <a className="row-action muted" data-testid="btn-row-email" href={href} target="_blank" rel="noreferrer" title={label} aria-label={label}
+        onClick={e => e.stopPropagation()}>
         <Mail size={14} aria-hidden />
-      </button>
+      </a>
     );
   }
-  const label = name ? `Email ${name}` : `Email ${email}`;
+  const label = `${name ? `Email ${name}` : `Email ${email}`}${job.contact_source ? ` (${job.contact_source})` : ""}`;
   return (
     <a className="row-action" data-testid="btn-row-email" href={mailtoHref(email, job.title)} title={label} aria-label={label}
       onClick={e => e.stopPropagation()}>
       <Mail size={14} aria-hidden />
     </a>
+  );
+}
+
+function RowContacted({ job, onOpen }: { job: any; onOpen?: () => void }) {
+  const c = job.contacted || {};
+  if (!c.yes) return <span className="muted" data-testid="contacted-no">No</span>;
+  const href = /^https:\/\//i.test(String(c.link || "")) ? String(c.link) : null;
+  const label = c.label || "Yes";
+  const tip = href ? "Open the last contact" : "See contact history";
+  if (href) {
+    return (
+      <a className="contacted-yes" data-testid="contacted-yes" href={href} target="_blank" rel="noreferrer" title={tip}
+        onClick={e => e.stopPropagation()}>{label}</a>
+    );
+  }
+  return (
+    <button type="button" className="contacted-yes linklike" data-testid="contacted-yes" title={tip}
+      onClick={e => { e.stopPropagation(); onOpen?.(); }}>{label}</button>
   );
 }
 
@@ -498,6 +530,7 @@ export function JobTable({
               pay: { node: renderPay(j), full: "" },
               location: { node: locationOf(j), full: locationOf(j) },
               posted: { node: postedOf(j).label, full: postedOf(j).full },
+              contacted: { node: <RowContacted job={j} onOpen={() => onOpen(j.id, true)} />, full: j.contacted?.yes ? `${j.contacted.label} (${j.contacted.source === "manual" ? "logged by you" : j.contacted.source === "status" ? "your status" : "from your sent mail"})` : "No contact found in your sent mail or log" },
               match: { node: match, full: nTools ? `${j.have ?? 0} of ${nTools} tools match` : match },
               track: { node: j.track || "—", full: j.track ? `Track ${j.track}` : "—" },
               status: { node: pretty(j.status || "new"), full: pretty(j.status || "new") },

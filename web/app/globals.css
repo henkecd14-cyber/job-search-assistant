@@ -1034,3 +1034,10 @@ html.dark .job-table tr.sel td { box-shadow: inset 2px 0 0 var(--ink); }
   padding: 10px 12px;
 }
 .login-err { color: #fda4af; font-size: 0.85rem; }
+
+/* Contacted column */
+.contacted-yes { color: var(--ink); text-decoration: none; font-size: 12px; white-space: nowrap; }
+.contacted-yes:hover { text-decoration: underline; }
+.linklike { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.row-action.muted { opacity: .55; }
+.fit-summary p { line-height: 1.45; }

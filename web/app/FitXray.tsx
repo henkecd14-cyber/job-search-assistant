@@ -26,7 +26,7 @@ export function FitXrayTab({ jobId }: { jobId: string }) {
   }, [jobId]);
 
   if (err) return <div className="small muted" data-testid="tab-panel-xray">{err}</div>;
-  if (!x) return <div className="small muted" data-testid="tab-panel-xray">Loading fit X-ray…</div>;
+  if (!x) return <div className="small muted" data-testid="tab-panel-xray">Loading score…</div>;
   if (!x.available) return <div className="small muted" data-testid="tab-panel-xray">{x.reason}</div>;
 
   const wl = x.watchlist?.boost || 0;
@@ -34,7 +34,7 @@ export function FitXrayTab({ jobId }: { jobId: string }) {
   return (
     <div data-testid="tab-panel-xray" className="xray">
       <div className="bar-row" style={{ marginBottom: 6 }}>
-        <h3 className="text-sm font-medium m-0">Fit X-ray</h3>
+        <h3 className="text-sm font-medium m-0">Score breakdown</h3>
         <div className="seg" role="tablist" data-testid="xray-view">
           <button type="button" className={view === "breakdown" ? "on" : ""} data-testid="xray-view-breakdown" onClick={() => setView("breakdown")}>Breakdown</button>
           <button type="button" className={view === "formula" ? "on" : ""} data-testid="xray-view-formula" onClick={() => setView("formula")}>Formula</button>

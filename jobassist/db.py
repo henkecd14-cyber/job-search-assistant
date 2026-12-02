@@ -109,16 +109,12 @@ def ensure_settings(conn):
     from .usage import ensure_table
     ensure_table(conn)
     from .ui_prefs import ensure_ui_prefs
-    from .contact_events import ensure_contact_events, sync_sent_mail
+    from .contact_events import ensure_contact_events
     from .company_card import ensure_company_enrichment
-    from .config import get_config
     ensure_ui_prefs(conn)
     ensure_contact_events(conn)
     ensure_company_enrichment(conn)
-    try:
-        sync_sent_mail(conn, get_config().fixtures_dir)
-    except Exception:
-        pass
+    # No mail sync here: get_config() calls ensure_settings, so syncing here recursed.
 
 
 def read_settings(conn):
