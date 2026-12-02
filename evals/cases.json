@@ -1,0 +1,662 @@
+{
+ "pay": [
+  [
+   "$95 - $100",
+   [
+    95,
+    100,
+    "hour"
+   ]
+  ],
+  [
+   "$170-175k",
+   [
+    170000,
+    175000,
+    "year"
+   ]
+  ],
+  [
+   "$150,000 - $190,000",
+   [
+    150000,
+    190000,
+    "year"
+   ]
+  ],
+  [
+   "USD 247,000.00 - 363,000.00 per year",
+   [
+    247000,
+    363000,
+    "year"
+   ]
+  ],
+  [
+   "USD 141,440.00 - 212,160.00 per year",
+   [
+    141440,
+    212160,
+    "year"
+   ]
+  ],
+  [
+   "$200k \u2013 $260k \u2022 No equity",
+   [
+    200000,
+    260000,
+    "year"
+   ]
+  ],
+  [
+   "$50/hr",
+   [
+    50,
+    50,
+    "hour"
+   ]
+  ],
+  [
+   "80-90 an hour",
+   [
+    80,
+    90,
+    "hour"
+   ]
+  ],
+  [
+   "$120K-$140K per year",
+   [
+    120000,
+    140000,
+    "year"
+   ]
+  ],
+  [
+   "$190k",
+   [
+    190000,
+    190000,
+    "year"
+   ]
+  ],
+  [
+   "Competitive",
+   [
+    null,
+    null,
+    null
+   ]
+  ],
+  [
+   "Depends on Experience",
+   [
+    null,
+    null,
+    null
+   ]
+  ],
+  [
+   "$180,000    $250,000 USD",
+   [
+    180000,
+    250000,
+    "year"
+   ]
+  ],
+  [
+   "Contract | $60.00 - $70.00",
+   [
+    60,
+    70,
+    "hour"
+   ]
+  ],
+  [
+   "CAD $100k-$125k",
+   [
+    100000,
+    125000,
+    "year"
+   ]
+  ]
+ ],
+ "remote": [
+  [
+   [
+    "Remote",
+    "",
+    ""
+   ],
+   "us"
+  ],
+  [
+   [
+    "Madison, WI (Remote)",
+    "",
+    ""
+   ],
+   "us"
+  ],
+  [
+   [
+    "London, UK",
+    "Remote",
+    ""
+   ],
+   "non_us"
+  ],
+  [
+   [
+    "Hybrid - NYC",
+    "",
+    ""
+   ],
+   "onsite"
+  ],
+  [
+   [
+    "Remote (US)",
+    "",
+    ""
+   ],
+   "us"
+  ],
+  [
+   [
+    "Remote - Europe",
+    "",
+    ""
+   ],
+   "non_us"
+  ],
+  [
+   [
+    "New York, NY or Remote",
+    "",
+    ""
+   ],
+   "us"
+  ],
+  [
+   [
+    "REMOTE (worldwide)",
+    "",
+    ""
+   ],
+   "global"
+  ],
+  [
+   [
+    "Chicago, United States",
+    "",
+    ""
+   ],
+   "unknown"
+  ],
+  [
+   [
+    "Tampa, FL",
+    "Remote (LinkedIn remote filter); base Tampa, FL",
+    ""
+   ],
+   "us"
+  ],
+  [
+   [
+    "Berlin",
+    "ONSITE",
+    ""
+   ],
+   "onsite"
+  ],
+  [
+   [
+    "",
+    "",
+    "This is a 100% remote role for US-based candidates."
+   ],
+   "us"
+  ]
+ ],
+ "track": [
+  [
+   "Senior Agentic AI Engineer",
+   "Python, LangGraph, RAG and LLM agents",
+   "A"
+  ],
+  [
+   "Forward Deployed Engineer",
+   "Build LLM agents with customers in Python",
+   "A"
+  ],
+  [
+   "AI Architect",
+   "Generative AI, RAG, agentic workflows on Azure",
+   "A"
+  ],
+  [
+   "Machine Learning Engineer",
+   "",
+   "A"
+  ],
+  [
+   "Advent Geneva Developer",
+   "Automate Geneva reports with Python and RSL; data conversions",
+   "B"
+  ],
+  [
+   "Addepar Implementation Consultant",
+   "Data integration, ETL and API work for wealth clients",
+   "B"
+  ],
+  [
+   "Business Analyst",
+   "Requirements, UAT, stakeholders",
+   "none"
+  ],
+  [
+   "Operations Officer (Customer Service)",
+   "Answer calls, process requests",
+   "none"
+  ],
+  [
+   "Senior Software Engineer, Cloud Engineering",
+   "Kubernetes, Go, AWS",
+   "none"
+  ],
+  [
+   "Registered Nurse",
+   "AdventHealth hospital",
+   "none"
+  ],
+  [
+   "Senior Associate, Forward Deployment Engineer",
+   "Python, LLM tools for investment teams",
+   "A"
+  ],
+  [
+   "Fund Accountant",
+   "Geneva, Switzerland office; reconciliations",
+   "none"
+  ]
+ ],
+ "filter": [
+  {
+   "name": "AI eng remote US $200k",
+   "job": {
+    "title": "Senior Agentic AI Engineer",
+    "description": "Python LLM RAG",
+    "remote_scope": "us",
+    "employment": "full_time",
+    "pay_max": 200000,
+    "pay_unit": "year",
+    "track": "A"
+   },
+   "pass": true
+  },
+  {
+   "name": "contract $85/hr",
+   "job": {
+    "title": "AI Engineer",
+    "description": "Python LLM",
+    "remote_scope": "us",
+    "employment": "contract",
+    "pay_max": 85,
+    "pay_unit": "hour",
+    "track": "A"
+   },
+   "pass": true
+  },
+  {
+   "name": "pay not listed kept",
+   "job": {
+    "title": "AI Engineer",
+    "description": "Python LLM",
+    "remote_scope": "us",
+    "employment": "full_time",
+    "pay_max": null,
+    "pay_unit": null,
+    "track": "A"
+   },
+   "pass": true
+  },
+  {
+   "name": "$99k below floor",
+   "job": {
+    "title": "Salesforce AI Engineer",
+    "description": "LLM",
+    "remote_scope": "us",
+    "employment": "full_time",
+    "pay_max": 99000,
+    "pay_unit": "year",
+    "track": "A"
+   },
+   "pass": false,
+   "fail_code": "pay"
+  },
+  {
+   "name": "$48/hr below floor",
+   "job": {
+    "title": "AI Engineer",
+    "description": "LLM",
+    "remote_scope": "us",
+    "employment": "contract",
+    "pay_max": 48,
+    "pay_unit": "hour",
+    "track": "A"
+   },
+   "pass": false,
+   "fail_code": "pay"
+  },
+  {
+   "name": "$50/hr exactly on floor",
+   "job": {
+    "title": "AI Engineer",
+    "description": "LLM",
+    "remote_scope": "us",
+    "employment": "contract",
+    "pay_max": 50,
+    "pay_unit": "hour",
+    "track": "A"
+   },
+   "pass": true
+  },
+  {
+   "name": "hybrid NYC",
+   "job": {
+    "title": "AI Engineer",
+    "description": "LLM",
+    "remote_scope": "onsite",
+    "employment": "full_time",
+    "pay_max": 200000,
+    "pay_unit": "year",
+    "track": "A"
+   },
+   "pass": false,
+   "fail_code": "remote"
+  },
+  {
+   "name": "remote UK",
+   "job": {
+    "title": "AI Engineer",
+    "description": "LLM",
+    "remote_scope": "non_us",
+    "employment": "full_time",
+    "pay_max": 200000,
+    "pay_unit": "year",
+    "track": "A"
+   },
+   "pass": false,
+   "fail_code": "remote"
+  },
+  {
+   "name": "clearance",
+   "job": {
+    "title": "AI Engineer",
+    "description": "Active Secret clearance required. Python LLM",
+    "remote_scope": "us",
+    "employment": "full_time",
+    "pay_max": 170000,
+    "pay_unit": "year",
+    "track": "A"
+   },
+   "pass": false,
+   "fail_code": "clearance"
+  },
+  {
+   "name": "business analyst",
+   "job": {
+    "title": "Business Analyst (Insurance Domain)",
+    "description": "",
+    "remote_scope": "us",
+    "employment": "contract",
+    "pay_max": 60,
+    "pay_unit": "hour",
+    "track": "none"
+   },
+   "pass": false,
+   "fail_code": "role_type"
+  },
+  {
+   "name": "part-time ops",
+   "job": {
+    "title": "Operations Officer",
+    "description": "",
+    "remote_scope": "us",
+    "employment": "part_time",
+    "pay_max": null,
+    "pay_unit": null,
+    "track": "none"
+   },
+   "pass": false,
+   "fail_code": "employment"
+  },
+  {
+   "name": "intern",
+   "job": {
+    "title": "LLM Engineer Internship Program",
+    "description": "LLM",
+    "remote_scope": "us",
+    "employment": "full_time",
+    "pay_max": null,
+    "pay_unit": null,
+    "track": "A"
+   },
+   "pass": false,
+   "fail_code": "role_type"
+  },
+  {
+   "name": "Geneva automation remote",
+   "job": {
+    "title": "Advent Geneva Developer",
+    "description": "Automate Geneva with Python",
+    "remote_scope": "us",
+    "employment": "full_time",
+    "pay_max": 150000,
+    "pay_unit": "year",
+    "track": "B"
+   },
+   "pass": true
+  },
+  {
+   "name": "generic SWE",
+   "job": {
+    "title": "Senior Software Engineer, Cloud",
+    "description": "Go, Kubernetes",
+    "remote_scope": "us",
+    "employment": "full_time",
+    "pay_max": 238000,
+    "pay_unit": "year",
+    "track": "none"
+   },
+   "pass": false,
+   "fail_code": "track"
+  },
+  {
+   "name": "remote not stated",
+   "job": {
+    "title": "AI Engineer",
+    "description": "LLM",
+    "remote_scope": "unknown",
+    "employment": "full_time",
+    "pay_max": 180000,
+    "pay_unit": "year",
+    "track": "A"
+   },
+   "pass": false,
+   "fail_code": "remote"
+  }
+ ],
+ "dedupe": [
+  {
+   "name": "Dice URL with tracking params",
+   "a": {
+    "url": "https://www.dice.com/job-detail/95222d7f-3225-4ed8-929b-b1624e4c1f8f?searchlink=x&utm_source=y",
+    "company": "Brooksource",
+    "title": "AI Engineer"
+   },
+   "b": {
+    "url": "https://dice.com/job-detail/95222D7F-3225-4ed8-929b-b1624e4c1f8f",
+    "company": "Brooksource",
+    "title": "AI Engineer"
+   },
+   "same": true
+  },
+  {
+   "name": "LinkedIn slug vs id",
+   "a": {
+    "url": "https://www.linkedin.com/jobs/view/senior-software-engineer-at-the-walt-disney-company-4492080217?position=1&refId=a",
+    "company": "The Walt Disney Company",
+    "title": "Senior Software Engineer"
+   },
+   "b": {
+    "url": "https://www.linkedin.com/jobs/view/4492080217",
+    "company": "Walt Disney Company",
+    "title": "Senior Software Engineer"
+   },
+   "same": true
+  },
+  {
+   "name": "same job on Dice and eFC",
+   "a": {
+    "url": "https://www.dice.com/job-detail/51ce1530-a50d-4ba3-85ba-06856c5cd49d",
+    "company": "Addepar",
+    "title": "Staff Software Engineer - Developer Experience"
+   },
+   "b": {
+    "url": "https://www.efinancialcareers.com/jobs-United_States-NY-New_York-Staff_Software_Engineer_-_Developer_Experience.id24690001",
+    "company": "Addepar Inc.",
+    "title": "Staff Software Engineer - Developer Experience"
+   },
+   "same": true
+  },
+  {
+   "name": "recruiter mail + reply (same thread)",
+   "a": {
+    "url": "https://mail.google.com/mail/u/0/#all/00000000000000a1",
+    "company": "(recruiter: Jordan Lee)",
+    "title": "AI Architect"
+   },
+   "b": {
+    "url": "https://mail.google.com/mail/u/0/#all/00000000000000a2",
+    "company": "(recruiter: Jordan Lee)",
+    "title": "AI Architect"
+   },
+   "same": true
+  },
+  {
+   "name": "different Gmail recruiter mails (regression)",
+   "a": {
+    "url": "https://mail.google.com/mail/u/0/#all/00000000000000a3",
+    "company": "Example Staffing Inc",
+    "title": "FDE Engineer"
+   },
+   "b": {
+    "url": "https://mail.google.com/mail/u/0/#all/00000000000000a4",
+    "company": "(recruiter: Casey Morgan)",
+    "title": "Business Analyst (Insurance Domain)"
+   },
+   "same": false
+  },
+  {
+   "name": "same title, different companies",
+   "a": {
+    "url": "https://www.dice.com/job-detail/9abaea1e-907d-4b0d-bc3a-82ff92976bf2",
+    "company": "Cyma Systems Inc",
+    "title": "Ai Engineer"
+   },
+   "b": {
+    "url": "https://www.dice.com/job-detail/5b867ca8-d5a2-455b-be7e-be960f5f51eb",
+    "company": "Karsun Solutions LLC",
+    "title": "AI Engineer"
+   },
+   "same": false
+  },
+  {
+   "name": "same company, different roles",
+   "a": {
+    "url": "https://www.dice.com/job-detail/2666b085-b166-47c6-99ec-e355c34ddfde",
+    "company": "Addepar",
+    "title": "Sr. Software Engineer - Investor Solutions"
+   },
+   "b": {
+    "url": "https://www.dice.com/job-detail/3ac88dc3-ce89-455a-8ed1-bb9dd13dbe3c",
+    "company": "Addepar",
+    "title": "Staff Software Engineer - Files Platform"
+   },
+   "same": false
+  },
+  {
+   "name": "same role posted per city",
+   "a": {
+    "url": "https://www.linkedin.com/jobs/view/4490000001",
+    "company": "Bain & Company",
+    "title": "Lead, AI Engineer"
+   },
+   "b": {
+    "url": "https://www.linkedin.com/jobs/view/4490000002",
+    "company": "Bain & Company",
+    "title": "Lead, AI Engineer"
+   },
+   "same": true
+  },
+  {
+   "name": "title punctuation variant",
+   "a": {
+    "url": "https://wellfound.com/jobs/1-ai-eng",
+    "company": "Monte Carlo",
+    "title": "Applied AI Engineer"
+   },
+   "b": {
+    "url": "https://www.linkedin.com/jobs/view/4490000003",
+    "company": "Monte Carlo Data",
+    "title": "Applied A.I. Engineer (Remote)"
+   },
+   "same": true,
+   "note": "truly the same posting; company names differ ('Monte Carlo' vs 'Monte Carlo Data'), expected miss"
+  },
+  {
+   "name": "HN posts, different companies",
+   "a": {
+    "url": "https://news.ycombinator.com/item?id=50718897",
+    "company": "Distru",
+    "title": "AI Product Engineer"
+   },
+   "b": {
+    "url": "https://news.ycombinator.com/item?id=50716658",
+    "company": "WireScreen",
+    "title": "Senior Software Engineer (Backend)"
+   },
+   "same": false
+  }
+ ],
+ "ranking_labels_note": "Relevance grades (3 = pursue, 2 = maybe, 1 = adjacent) set by the assistant from each JD on 2026-12-02, not by the owner. Replace with her tracker decisions as they accumulate.",
+ "ranking": {
+  "dice:1d9c0484-7f83-424d-a374-ec344d1e0c0f": 3,
+  "dice:d841dc06-5c66-40a0-8135-f54ac853ed46": 3,
+  "dice:6acf0c7f-5b87-4c90-8975-7c62910129c7": 3,
+  "dice:b3009d2b-30e9-4ebc-ad02-7610aca700a2": 3,
+  "dice:8416609d-ccb3-4582-941c-0ebd37908045": 3,
+  "dice:1bd6ce81-77f2-4eaf-903f-d1fc8c6e06a9": 3,
+  "dice_gmail:00000000000000a3": 3,
+  "dice_gmail:00000000000000a2": 3,
+  "dice:166bbf2c-940d-42df-b04a-8bbdb7b5467e": 3,
+  "dice:7150f28a-3df1-4322-b217-438c413579a0": 3,
+  "dice:5ed56165-3892-4dce-ab1f-d60088947e5e": 3,
+  "dice:ae7e67e5-99ee-4179-9997-abf6f46ef05d": 3,
+  "dice:ebbb4ff7-aa77-44a6-acab-9aaa1618d3dc": 2,
+  "dice:4a0f17e8-e80b-4ba4-b19b-bb0e08c08a31": 2,
+  "dice:334527f1-b178-446f-ad8e-0632950b50c6": 2,
+  "dice:d0a3cdba-18d3-4c24-813f-05fb089470b2": 2,
+  "dice:d4a0053f-0b1a-485c-92f9-86ea457df6da": 2,
+  "linkedin:4493410783": 2,
+  "dice:f874e8c7-86e1-4aaa-8489-1055ea51bc57": 1,
+  "dice:3b87880b-f9a4-4923-b886-93b2ae232a11": 1,
+  "wellfound:4714863": 1,
+  "wellfound:4019749": 1,
+  "wellfound:3392128": 1,
+  "wellfound:1153086": 1,
+  "wellfound:4435438": 1
+ }
+}

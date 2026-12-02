@@ -1,0 +1,326 @@
+{
+  "skills": {
+    "LLMs / GenAI": {
+      "blurb": "Large language models and generative AI \u2014 systems that draft, reason, and extract from text.",
+      "why": "This is the core of your current work (Claude, GPT-4o, Gemini) and of almost every Track A role."
+    },
+    "OpenAI / GPT": {
+      "blurb": "OpenAI\u2019s GPT models and API (GPT-4o and related) used to power products and agents.",
+      "why": "You already ship production pipelines on GPT-4o; many postings list this by name."
+    },
+    "Claude / Anthropic": {
+      "blurb": "Anthropic\u2019s Claude models and API, often chosen for long-context and careful reasoning.",
+      "why": "Claude is a primary tool in your Cortex and CREA work \u2014 a direct match when a JD names it."
+    },
+    "Gemini": {
+      "blurb": "Google\u2019s Gemini models, used for multimodal and API-based LLM apps.",
+      "why": "You already orchestrate Gemini alongside Claude and GPT, which is exactly what multi-model teams want."
+    },
+    "RAG": {
+      "blurb": "Retrieval-augmented generation: the model answers using documents you have indexed, not only its training data.",
+      "why": "You have designed RAG knowledge bases with validation guardrails \u2014 a frequent ask in applied AI roles."
+    },
+    "Agentic / multi-agent": {
+      "blurb": "Systems of AI agents that plan, use tools, and hand work to each other with limited supervision.",
+      "why": "This is your headline skill: you architected Cortex\u2019s autonomous lobes and production agentic pipelines."
+    },
+    "LangGraph": {
+      "blurb": "A framework for building stateful, multi-step LLM agents as graphs (nodes, edges, interrupts).",
+      "why": "You use graph-style agent orchestration in your builds; naming LangGraph in a JD is usually a close fit."
+    },
+    "LangChain": {
+      "blurb": "A popular toolkit for wiring LLMs to tools, retrievers, and memory in application code.",
+      "why": "Adjacent to the agent stacks you already build; easy to pick up where a team standardized on it."
+    },
+    "MCP": {
+      "blurb": "Model Context Protocol \u2014 a standard way for models and agents to call tools and data sources.",
+      "why": "MCP integrations are already in your production work and on your resume; this is a differentiator."
+    },
+    "Prompt / context eng.": {
+      "blurb": "Designing prompts, context windows, and structured outputs so the model behaves reliably.",
+      "why": "You do this daily in multi-model pipelines; it is assumed in almost every AI engineering role."
+    },
+    "Evals": {
+      "blurb": "Tests and scoring harnesses that measure whether an LLM or agent is actually doing the job.",
+      "why": "You already treat evals as part of shipping AI, which is what serious teams look for."
+    },
+    "Guardrails": {
+      "blurb": "Checks that catch hallucinations, unsafe output, or business-rule breaks before they go out.",
+      "why": "You built deterministic validation guardrails to protect revenue \u2014 a concrete story in interviews."
+    },
+    "Human-in-the-loop": {
+      "blurb": "The person approves or corrects an agent\u2019s work at defined pause points, instead of full autonomy.",
+      "why": "You design systems this way (including this assistant); it is a plus for client-facing and regulated work."
+    },
+    "Vector DBs": {
+      "blurb": "Databases that store embeddings so you can search by meaning (pgvector, Pinecone, and similar).",
+      "why": "You have partial exposure (including pgvector on this box). Deepening this closes a common RAG ask."
+    },
+    "Vision-LLM / OCR": {
+      "blurb": "Using vision models and OCR to turn PDFs, scans, and screenshots into structured data.",
+      "why": "You already built Vision-LLM extraction pipelines that cut onboarding to minutes \u2014 a strong proof point."
+    },
+    "LangSmith / observability": {
+      "blurb": "Tracing and monitoring for LLM apps (LangSmith, Langfuse, and similar) so you can debug runs.",
+      "why": "This is a frequent gap in your high-fit postings. A short traced project would close it."
+    },
+    "Knowledge graphs / Neo4j": {
+      "blurb": "Graph databases that store entities and relationships, sometimes used with RAG (GraphRAG).",
+      "why": "It shows up often in high-fit JDs and is not on your resume yet \u2014 a clear, learnable gap."
+    },
+    "Fine-tuning / ML training": {
+      "blurb": "Training or adapting a model (fine-tuning, LoRA, PyTorch) rather than only calling an API.",
+      "why": "Your strength is applied agents and RAG, not training loops. Treat this as a stretch unless the JD is API-first."
+    },
+    "MLOps": {
+      "blurb": "The operations side of ML: packaging, deploying, and watching models in production (MLflow, SageMaker).",
+      "why": "Often listed next to cloud gaps. You ship software; this is the missing production-ML layer."
+    },
+    "Salesforce Agentforce": {
+      "blurb": "Salesforce\u2019s agent platform (Agentforce / Einstein) for building AI inside CRM workflows.",
+      "why": "You already know Salesforce CRM deeply; Agentforce is a natural extension if a fintech JD names it."
+    },
+    "Python": {
+      "blurb": "The main language for AI agents, data work, and backend automation.",
+      "why": "It is the backbone of your production pipelines and the default language of Track A roles."
+    },
+    "TypeScript / Node": {
+      "blurb": "JavaScript and TypeScript on the server (Node.js) for web APIs and full-stack apps.",
+      "why": "You have some exposure. Many product-minded AI roles mix Python agents with a TypeScript app layer."
+    },
+    "React / Next.js": {
+      "blurb": "The standard library and framework for building modern web UIs.",
+      "why": "You have shipped web dashboards (including this one). Enough to talk about; not your deepest stack."
+    },
+    "FastAPI": {
+      "blurb": "A Python web framework for fast, typed HTTP APIs \u2014 a common way to serve agents and tools.",
+      "why": "You already use it (this assistant\u2019s API is FastAPI). Easy evidence that you can ship a backend."
+    },
+    "REST APIs / microservices": {
+      "blurb": "HTTP APIs and small services that let systems talk to each other, including webhooks.",
+      "why": "You have designed APIs, webhooks, and integrations for years \u2014 table stakes, and you have them."
+    },
+    "SQL / Postgres": {
+      "blurb": "Relational databases and SQL (Postgres, Supabase, SSRS reporting) for lasting business data.",
+      "why": "You have deep SQL, SSRS, and Postgres experience from fintech and from shipping on Supabase."
+    },
+    "Playwright / RPA": {
+      "blurb": "Browser automation that drives websites the way a person would, used when there is no clean API.",
+      "why": "This is a signature skill: you build Playwright agents to bridge legacy platforms without migrations."
+    },
+    "ETL / data pipelines": {
+      "blurb": "Extract-transform-load work: moving and cleaning data between systems on a schedule.",
+      "why": "You have spent a career on ETL, conversions, and reconciliations \u2014 especially valuable on Track B."
+    },
+    "Data platforms (Spark/Snowflake/Databricks)": {
+      "blurb": "Large-scale data platforms (Spark, Snowflake, Databricks, Airflow, dbt, Kafka).",
+      "why": "A common gap. Your ETL/SQL background helps, but these named platforms are not on your resume yet."
+    },
+    "Java / C# / Go": {
+      "blurb": "Other backend languages sometimes required by enterprise teams.",
+      "why": "Not your core. Prefer roles that are Python-first; treat a hard Java/C#/Go requirement as a stretch."
+    },
+    "AWS": {
+      "blurb": "Amazon Web Services \u2014 the most common cloud (compute, storage, and Bedrock for models).",
+      "why": "One of the most frequent gaps in your high-fit postings. A small deployed project would close a common ask."
+    },
+    "Azure": {
+      "blurb": "Microsoft\u2019s cloud, including Azure OpenAI and Copilot Studio.",
+      "why": "Another frequent gap in high-fit JDs, especially at enterprises that standardized on Microsoft."
+    },
+    "GCP": {
+      "blurb": "Google Cloud, including Vertex AI for hosted models and pipelines.",
+      "why": "You have partial exposure. Less common than AWS/Azure in your list, but useful when Gemini/Vertex is named."
+    },
+    "Docker / Kubernetes": {
+      "blurb": "Containers (Docker) and cluster orchestration (Kubernetes) for deploying services consistently.",
+      "why": "A production-packaging gap. You ship on Vercel and Linux; containers are the usual next step."
+    },
+    "CI/CD": {
+      "blurb": "Automated test-and-deploy pipelines (GitHub Actions, Jenkins, GitLab CI).",
+      "why": "A frequent gap in high-fit roles. You have led QA and releases; wiring that into Actions is the missing piece."
+    },
+    "Terraform / IaC": {
+      "blurb": "Infrastructure as code \u2014 describing cloud resources in files (Terraform, CloudFormation, Bicep).",
+      "why": "A cloud-adjacent gap. Useful once you start deploying agents beyond a single machine or Vercel app."
+    },
+    "Vercel": {
+      "blurb": "A hosting platform for web apps (especially Next.js) with previews and simple deploys.",
+      "why": "You already ship on Vercel, including your portfolio and dashboards."
+    },
+    "Security / compliance": {
+      "blurb": "Controls and audits such as SOC 2, HIPAA, PII handling, and general security governance.",
+      "why": "You have partial exposure from enterprise and publishing work; regulated fintech JDs will probe this."
+    },
+    "Advent Geneva": {
+      "blurb": "SS&C Advent Geneva \u2014 a fund-accounting platform used by hedge funds and institutional managers.",
+      "why": "You are Geneva-certified with many implementations. This is a rare, durable advantage on Track B."
+    },
+    "Advent APX / Axys": {
+      "blurb": "Advent APX and Axys \u2014 portfolio-accounting systems for wealth and asset managers.",
+      "why": "You have been an APX application owner and led conversions. Strong evidence for Geneva/APX shops."
+    },
+    "Addepar": {
+      "blurb": "A wealth-and-investment data platform used by family offices, RIAs, and institutions.",
+      "why": "You have implemented Addepar and it is on your watchlist \u2014 a direct company and platform match."
+    },
+    "SS&C": {
+      "blurb": "SS&C, the vendor behind Geneva and other investment-operations products (including Recon).",
+      "why": "You have SS&C Recon and Geneva experience; watchlist companies and clients often sit in this ecosystem."
+    },
+    "Portfolio / fund accounting": {
+      "blurb": "The operations of recording positions, P&L, NAV, and reconciliations for funds and portfolios.",
+      "why": "This is your original domain depth \u2014 the context that makes your AI automation unusually credible."
+    },
+    "Salesforce CRM": {
+      "blurb": "Salesforce as a CRM \u2014 contacts, pipelines, and the integrations around them.",
+      "why": "You have implemented Salesforce alongside Advent and Addepar, which is a common wealth-tech combo."
+    },
+    "Bloomberg": {
+      "blurb": "Bloomberg market data and terminals used across trading and investment operations.",
+      "why": "It is on your resume and shows up in market-data and investment-ops JDs."
+    }
+  },
+  "titles": {
+    "Forward Deployed Engineer": {
+      "day_to_day": "You sit close to the customer, wire AI into their real systems, and ship working workflows rather than a generic model. A lot of the week is discovery, integration, and making something actually run in their environment.",
+      "maps": "Strong fit. You already do this shape of work \u2014 Geneva/APX implementations, Playwright agents on legacy systems, and client-facing automation \u2014 which is how FDEs spend their days."
+    },
+    "Agentic AI Engineer": {
+      "day_to_day": "You design and ship multi-agent systems: planning, tool use, hand-offs, and the evals that keep them reliable in production.",
+      "maps": "Strong fit. Agentic pipelines, MCP, and Cortex are already your headline work; this title is essentially what you are doing now."
+    },
+    "LLM Engineer": {
+      "day_to_day": "You build application layers on large language models \u2014 prompting, RAG, structured output, evaluation, and integration into a product.",
+      "maps": "Strong fit. Your production LLM pipelines (Claude, GPT-4o, Gemini, RAG, Vision-LLM) map cleanly. Less of a fit if they really want model training."
+    },
+    "Applied AI Engineer": {
+      "day_to_day": "You take existing models and turn them into product features and internal tools that solve a concrete business problem, often with customers or operators in the loop.",
+      "maps": "Strong fit. Customer-facing applied AI (for example the Addepar role) matches how you have been automating real operations, not training new base models."
+    },
+    "AI Engineer": {
+      "day_to_day": "A broad applied role: you build LLM features, agents, and data/tool integrations, and you own them past the prototype. The exact mix varies by company.",
+      "maps": "Strong fit \u2014 this is the title on your resume. Lean on shipped agentic systems, MCP, and measurable time savings (up to 85%) as proof."
+    },
+    "Machine Learning Engineer": {
+      "day_to_day": "Often closer to model training, data pipelines, and production ML systems than to prompt-and-agent work \u2014 though some teams use the title for applied LLM engineering.",
+      "maps": "Partial fit. You are stronger on applied agents and RAG than on PyTorch training loops. Read the JD: if they mean LLM apps, you are in range; if they mean training, it is a stretch."
+    },
+    "AI Architect": {
+      "day_to_day": "You set the shape of the AI system \u2014 components, tool interfaces, evals, and how it hooks into existing platforms \u2014 and guide others to build it.",
+      "maps": "Good fit when the role is hands-on. You have architected Cortex and end-to-end automation; confirm they want a builder-architect, not a people-manager only."
+    },
+    "Solutions Architect": {
+      "day_to_day": "You turn a customer\u2019s problem into a technical design, often pre- or post-sales: what to integrate, what to build, and how it will run in their stack.",
+      "maps": "Strong domain fit. Years of implementations (Geneva, APX, Addepar, Salesforce) plus AI automation is exactly this path, especially at fintech vendors."
+    },
+    "AI Automation Engineer": {
+      "day_to_day": "You replace manual workflows with scripts, agents, and RPA \u2014 often on top of existing business systems rather than a green-field model lab.",
+      "maps": "Strong fit. Python, Playwright, ETL, and measurable workflow cuts are the center of your recent work."
+    },
+    "AI Application Engineer": {
+      "day_to_day": "You build the product surface of an AI feature \u2014 APIs, UX hooks, evaluation, and the path into production \u2014 usually on a defined application.",
+      "maps": "Good fit. You have shipped full-stack interfaces and AI document/workflow apps, not only behind-the-scenes scripts."
+    },
+    "Software Engineer": {
+      "day_to_day": "General software delivery: design, code, tests, and reviews. AI-focused SWE roles add LLM features on top of a normal engineering culture.",
+      "maps": "Fit depends on the stack. You can succeed where Python, APIs, and automation are central; a hard Java/React-platform role may be a poorer use of your edge."
+    },
+    "Full Stack / AI Developer": {
+      "day_to_day": "You work across the UI, API, and AI layer to ship a feature end to end, often in a smaller team.",
+      "maps": "Good fit. You have built portals, dashboards, APIs, and agent backends. Be ready to talk about TypeScript/React as a supporting, not primary, skill."
+    },
+    "Data Engineer": {
+      "day_to_day": "You design pipelines and warehouses so data is reliable, scheduled, and ready for analysts or models (often Spark, Snowflake, dbt, Airflow).",
+      "maps": "Partial fit. You have deep ETL/SQL and conversion experience, but named big-data platforms are a gap. Prefer roles that value operational finance data over warehouse-only work."
+    },
+    "Data Scientist": {
+      "day_to_day": "Analysis, experimentation, and often statistical or ML modeling to answer business questions or power features.",
+      "maps": "Weaker fit than AI engineering. Your edge is building automation and agents, not research statistics."
+    },
+    "Data Analyst": {
+      "day_to_day": "You query, report, and explain what the data says, often in SQL and BI tools, with less software-engineering ownership.",
+      "maps": "Usually below the scope you want. Your reporting background is real, but these roles rarely need your AI depth or meet your pay floor."
+    },
+    "AI Security Engineer": {
+      "day_to_day": "You harden AI systems and sometimes broader apps: threats, evals for abuse, access control, and secure deployment.",
+      "maps": "Adjacent. You care about guardrails and compliance, but a dedicated security-engineering bar (or clearance) may not be the best use of your background."
+    },
+    "Test / QA Engineer": {
+      "day_to_day": "You design tests, automation, and quality gates. AI-assisted QA roles add LLM tooling on top of classical SDET work.",
+      "maps": "Adjacent. You have led QA and release pipelines, but a pure testing title is usually a step away from the AI-builder roles you are targeting."
+    },
+    "Engineering Manager": {
+      "day_to_day": "You lead a team: hiring, planning, reviews, and technical direction, with less individual coding than an IC role.",
+      "maps": "Possible if you want a lead path. You have directed builds and implementations; confirm the role still lets you stay close to the architecture."
+    },
+    "Product Manager": {
+      "day_to_day": "You set the problem, prioritize, and coordinate delivery. You write specs and work with engineering, not usually as the primary builder.",
+      "maps": "Not the main target. You have product-manager experience, but your current search is for hands-on AI engineering."
+    },
+    "Solutions Consultant": {
+      "day_to_day": "You help customers adopt a product: discovery, demos, configuration, and the technical story, often alongside sales.",
+      "maps": "Plausible on Track B, especially for portfolio-accounting or wealth platforms, if the role stays technical enough and meets pay."
+    },
+    "Geneva / Portfolio Consultant": {
+      "day_to_day": "You implement, configure, or operate Advent Geneva or related portfolio-accounting systems, including conversions and reconciliations.",
+      "maps": "Very strong domain fit \u2014 you are Geneva-certified with 50+ implementations. Prefer roles that also use your AI/automation edge, not only classic BA work."
+    },
+    "Financial Data Consultant": {
+      "day_to_day": "You help firms get investment or accounting data clean, connected, and reported \u2014 often as a vendor consultant or integrator.",
+      "maps": "Solid domain fit. Your migration and reconciliation work is directly relevant; check that it is not a lower-scope analyst seat."
+    },
+    "Sales / Account Executive": {
+      "day_to_day": "You sell the product, run a pipeline, and close deals. Some technical sales roles (sales engineer) sit closer to demos and design.",
+      "maps": "Off-target for this search unless it is a true sales-engineer seat that values your implementation background."
+    },
+    "Business Analyst": {
+      "day_to_day": "You gather requirements, document processes, and translate between business and technology, usually without owning the build.",
+      "maps": "Generally off-target. You can do this work, but it undersells the engineering you want to be hired for."
+    },
+    "Intern / Early Career": {
+      "day_to_day": "A training or converting role for students or early-career hires, with close supervision and intern-level pay.",
+      "maps": "Not a match for your seniority or pay floor. Safe to skip."
+    },
+    "Site Reliability Engineer": {
+      "day_to_day": "You keep production systems reliable: monitoring, incidents, capacity, and automation of operations.",
+      "maps": "Off-center. You can automate operations, but classical SRE/Kubernetes ownership is not where you are strongest."
+    },
+    "Platform Engineer": {
+      "day_to_day": "You build internal platforms (CI, environments, shared AI or data platforms) that other engineers use.",
+      "maps": "Situational. Good if the platform is an AI or integration platform; less so if it is mostly cluster plumbing."
+    },
+    "DevOps Engineer": {
+      "day_to_day": "You own build, deploy, and infrastructure automation, often across cloud accounts and pipelines.",
+      "maps": "A supporting skill, not your core. CI/CD and cloud are current gaps."
+    },
+    "Actuarial": {
+      "day_to_day": "Insurance mathematics: pricing, reserving, and models, sometimes with a light AI overlay.",
+      "maps": "Not a fit. Your background is engineering and investment operations, not actuarial credentials."
+    },
+    "Client / Customer Success": {
+      "day_to_day": "You keep existing customers healthy: onboarding, issues, and renewals, with varying technical depth.",
+      "maps": "Usually off-target unless it is a deeply technical implementation-success role in your domain."
+    },
+    "Multiple roles": {
+      "day_to_day": "A combined or unparsed listing that names several jobs at once, not a single role you can evaluate.",
+      "maps": "Treat with care. Open the source if you want the real requisition; the title alone is not meaningful."
+    },
+    "Engineering Leadership": {
+      "day_to_day": "Head of Engineering, CTO, or founding-level leadership: team, roadmap, and often still some building.",
+      "maps": "Only if you want a leadership seat. Most of these will expect prior people-management at that scale."
+    },
+    "Applied Scientist": {
+      "day_to_day": "Research-leaning applied work: experiments, papers or prototypes, and methods that may become product.",
+      "maps": "Weaker fit than AI Engineer. Your proof is shipped systems, not a research publication record."
+    },
+    "Finance / Accounting": {
+      "day_to_day": "Accounting, fund administration, or financial analysis \u2014 the operations or controller path, not software.",
+      "maps": "You understand this work deeply, but these seats are not the AI-engineering search. Skip unless they are clearly a systems role."
+    },
+    "Unparsed listing": {
+      "day_to_day": "The posting title does not read as a job title (often a location or fragment). The real role is in the body or a broken import.",
+      "maps": "Open the source if the company interests you; do not judge fit from this title."
+    }
+  }
+}
