@@ -63,10 +63,13 @@ def process(conn, cfg, raw_jobs):
     merged = [dedupe.merge(c) for c in clusters]
     for m in merged:
         m["filter_pass"], m["filter_flags"] = filters.apply(m, cfg)
+    from . import tracing
+    tracing.setup(cfg)
     prof = S.profile(conn)
     vecs = embed_passages([S.job_text(m)[:2500] for m in merged], cfg.embed_model) if merged else []
-    for m, v in zip(merged, vecs):
-        m["fit_score"], m["fit"] = S.score_job(m, prof, cfg, jd_vec=v)
+    scored = S.rank_jobs(merged, prof, cfg, vecs=vecs) if merged else []
+    for m, (total, fit), v in zip(merged, scored, vecs):
+        m["fit_score"], m["fit"] = total, fit
         m["embedding"] = v
     stored = store(conn, merged)
     from . import enhance

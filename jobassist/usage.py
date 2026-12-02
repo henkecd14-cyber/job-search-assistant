@@ -186,8 +186,8 @@ def summarize(conn, cfg=None):
     elif have_key:
         langsmith = {
             "enabled": True,
-            "reason": "LANGSMITH_API_KEY is set; LLM calls are also sent to LangSmith.",
-            "project": os.environ.get("LANGSMITH_PROJECT", "job-assistant"),
+            "reason": "LANGSMITH_API_KEY is set; ranking, scoring, and LLM calls are also sent to LangSmith.",
+            "project": os.environ.get("LANGSMITH_PROJECT", "job-search-assistant"),
         }
     else:
         langsmith = {

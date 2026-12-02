@@ -3,13 +3,21 @@
 Local JSONL: TRACING=local (default) writes one JSON line per graph step to
 state/traces/YYYY-MM-DD.jsonl. TRACING=off disables it.
 
-LangSmith: every chat_json() call is wrapped with @traceable. It is env-gated —
-it runs when LANGSMITH_API_KEY is set (and TRACING is not off) and is a no-op
-otherwise. Project name: LANGSMITH_PROJECT (default job-assistant).
+LangSmith: ranking/scoring, LLM calls, and draft generation are wrapped with
+@traceable. It is env-gated — it runs when LANGSMITH_API_KEY is set (and
+TRACING is not off) and is a no-op otherwise.
+
+Set via env (see .env.example):
+  LANGSMITH_TRACING=true
+  LANGSMITH_PROJECT=job-search-assistant
+  LANGSMITH_API_KEY=   (never commit a real key)
 """
 import functools, json, os, time
 from datetime import datetime
 from pathlib import Path
+
+
+DEFAULT_PROJECT = "job-search-assistant"
 
 
 def setup(cfg):
@@ -24,8 +32,8 @@ def setup(cfg):
         os.environ["LANGSMITH_TRACING"] = "false"
         return "off"
     if have_key:
-        os.environ.setdefault("LANGSMITH_TRACING", "true")
-        os.environ.setdefault("LANGSMITH_PROJECT", "job-assistant")
+        os.environ["LANGSMITH_TRACING"] = "true"
+        os.environ.setdefault("LANGSMITH_PROJECT", DEFAULT_PROJECT)
         return "langsmith"
     os.environ["LANGSMITH_TRACING"] = "false"
     if mode == "langsmith":
@@ -41,8 +49,8 @@ def langsmith_status(cfg=None):
     if have_key:
         return {
             "enabled": True,
-            "reason": "LANGSMITH_API_KEY is set; LLM calls are sent to LangSmith.",
-            "project": os.environ.get("LANGSMITH_PROJECT", "job-assistant"),
+            "reason": "LANGSMITH_API_KEY is set; ranking, scoring, and LLM calls are sent to LangSmith.",
+            "project": os.environ.get("LANGSMITH_PROJECT", DEFAULT_PROJECT),
         }
     return {
         "enabled": False,
@@ -73,6 +81,33 @@ def attach_usage(provider, model, purpose, usage, ms, ok=True, error=None):
         rt.set(**kwargs)
     except Exception:
         pass
+
+
+def flush():
+    """Block until queued LangSmith runs are uploaded."""
+    try:
+        from langsmith import Client
+        Client().flush()
+    except Exception:
+        pass
+
+
+def job_inputs(inputs):
+    """Keep trace payloads free of JD text, resume lines, emails, and phones."""
+    job = inputs.get("job") or {}
+    out = {}
+    title = job.get("title") if isinstance(job, dict) else None
+    if title:
+        out["title"] = str(title)[:80]
+    if isinstance(job, dict) and job.get("track"):
+        out["track"] = job.get("track")
+    if "kind" in inputs and inputs["kind"] is not None:
+        out["kind"] = inputs["kind"]
+    if "force" in inputs:
+        out["force"] = bool(inputs.get("force"))
+    if "jobs" in inputs:
+        out["n_jobs"] = len(inputs.get("jobs") or [])
+    return out
 
 
 def span(cfg, name):

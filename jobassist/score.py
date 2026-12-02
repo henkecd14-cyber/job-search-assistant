@@ -12,9 +12,11 @@ An optional LLM rationale (Gemini by default) may only cite [R#] ids that exist;
 import json, re
 import numpy as np
 from pathlib import Path
+from langsmith import traceable
 from .skills import TAXONOMY, extract_skills, _COMPILED
 from .enhance import watchlist_boost, DEFAULT_WEIGHTS
 from .embed import embed_passages, embed_query
+from .tracing import job_inputs
 
 CORE = {"LLMs / GenAI", "RAG", "Agentic / multi-agent", "LangGraph", "LangChain", "Python", "Evals", "MCP", "Prompt / context eng."}
 W = {"skills": 0.40, "semantic": 0.30, "title": 0.20, "pay": 0.10}
@@ -96,6 +98,22 @@ def job_text(job):
     return f"{job['title']}\n{job.get('company') or ''}\n{job.get('description') or ''}"
 
 
+def _score_outputs(outputs):
+    """Record the numeric score only — not resume cites or JD snippets."""
+    if isinstance(outputs, tuple) and outputs:
+        fit = outputs[1] if len(outputs) > 1 and isinstance(outputs[1], dict) else {}
+        return {
+            "fit_score": outputs[0],
+            "components": fit.get("components"),
+            "n_tools": fit.get("n_tools"),
+            "have": fit.get("have"),
+            "partial": fit.get("partial"),
+            "gap": fit.get("gap"),
+        }
+    return {}
+
+
+@traceable(name="score_job", run_type="chain", process_inputs=job_inputs, process_outputs=_score_outputs)
 def score_job(job, prof, cfg, jd_vec=None):
     text = job_text(job)
     found = extract_skills(text)
@@ -167,6 +185,37 @@ Return JSON: {"verdict": "strong|possible|weak", "why": "2-3 sentences with [R#]
 No phone numbers. No invented facts, employers, or numbers. Do not upgrade a local prototype to "production" and do not claim cloud use that the lines mark as untested."""
 
 
+def _rank_outputs(outputs):
+    scores = [item[0] for item in (outputs or []) if isinstance(item, tuple) and item]
+    return {
+        "n": len(outputs or []),
+        "max": max(scores) if scores else None,
+        "min": min(scores) if scores else None,
+    }
+
+
+@traceable(name="rank_jobs", run_type="chain", process_inputs=job_inputs, process_outputs=_rank_outputs)
+def rank_jobs(jobs, prof, cfg, vecs=None):
+    """Score a batch of jobs. Each job is a child score_job run."""
+    out = []
+    for i, job in enumerate(jobs or []):
+        vec = None if vecs is None else vecs[i]
+        out.append(score_job(job, prof, cfg, jd_vec=vec))
+    return out
+
+
+def _rationale_outputs(outputs):
+    if not isinstance(outputs, dict):
+        return {"ok": bool(outputs)}
+    return {
+        "verdict": outputs.get("verdict"),
+        "grounded": outputs.get("grounded"),
+        "provider": outputs.get("provider"),
+        "model": outputs.get("model"),
+    }
+
+
+@traceable(name="rationale", run_type="chain", process_inputs=job_inputs, process_outputs=_rationale_outputs)
 def rationale(job, fit, prof, cfg):
     from . import llm
     lines = {c["rid"]: c["text"] for m in fit["matched"] for c in m["cite"]}

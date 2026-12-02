@@ -20,8 +20,10 @@ from .glossary import family_of, describe_title, describe_skill, glossary_payloa
 from .normalize import norm_company, PHONE
 from .policy import PHONE as POLICY_PHONE
 from .skills import TAXONOMY
+from langsmith import traceable
 from .score import load_profile_lines
 from .owner import owner
+from .tracing import job_inputs
 
 def _id():
     return owner()
@@ -366,6 +368,13 @@ If the company appears to be a staffing/recruiting firm, say so in the recruiter
 """
 
 
+def _brief_outputs(outputs):
+    if not isinstance(outputs, dict):
+        return {"ok": bool(outputs)}
+    return {"ok": True, "model": outputs.get("model")}
+
+
+@traceable(name="generate_brief", run_type="chain", process_inputs=job_inputs, process_outputs=_brief_outputs)
 def generate_brief(conn, job, cfg, company_row=None, glossary=None, force=False):
     """Build the per-job coaching brief. Company research is not run here unless a row is passed."""
     existing = get_brief(conn, job["id"])
@@ -559,6 +568,13 @@ def list_drafts(conn, job_id):
     return {r["kind"]: dict(r) for r in conn.execute("SELECT * FROM outreach_drafts WHERE job_id=%s", (job_id,)).fetchall()}
 
 
+def _draft_outputs(outputs):
+    if not isinstance(outputs, dict):
+        return {"ok": bool(outputs)}
+    return {"ok": True, "kind": outputs.get("kind"), "model": outputs.get("model")}
+
+
+@traceable(name="generate_draft", run_type="chain", process_inputs=job_inputs, process_outputs=_draft_outputs)
 def generate_draft(conn, job, cfg, kind):
     """Generate one draft of `kind` and cache it. Raises on LLM failure (caller shows the error)."""
     from . import llm
