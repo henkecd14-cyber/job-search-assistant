@@ -1,4 +1,4 @@
-"""Central config. Every knob reads an env var (see /workspace/job-assistant/.env.example)."""
+"""Central config. Every knob reads an env var (see .env.example in the repo root)."""
 import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path

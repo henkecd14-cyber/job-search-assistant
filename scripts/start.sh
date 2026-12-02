@@ -1,8 +1,18 @@
 #!/usr/bin/env bash
 # Start the job search assistant locally: Postgres, API (127.0.0.1:8010), UI (127.0.0.1:3010).
-set -e
-cd /workspace/job-assistant
-pg_isready -q -h localhost -p 5432 || sudo pg_ctlcluster 17 main start
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+if command -v pg_isready >/dev/null 2>&1; then
+  if ! pg_isready -q -h localhost -p 5432; then
+    if command -v pg_ctlcluster >/dev/null 2>&1; then
+      sudo pg_ctlcluster 17 main start
+    else
+      echo "Postgres is not running on localhost:5432. Start it, then re-run." >&2
+      exit 1
+    fi
+  fi
+fi
 mkdir -p state .secrets
 chmod 700 .secrets
 PASSFILE=.secrets/dashboard_password

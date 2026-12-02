@@ -24,6 +24,9 @@ docs/*.html
 design/**/shots/
 design/*.png
 
+# Internal working notes — not part of the public tree
+notes/
+
 # Tooling
 .venv/
 __pycache__/
