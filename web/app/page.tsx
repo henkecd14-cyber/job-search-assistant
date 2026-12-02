@@ -15,6 +15,7 @@ import { OutreachStudio } from "./OutreachStudio";
 import { AiUsage } from "./AiUsage";
 import { TimelineTab } from "./Timeline";
 import { WarningsTab } from "./Warnings";
+import { JobTable, ColumnMenu, useJobTablePrefs, sortJobs, WIDTHS_KEY, HIDDEN_KEY, SORT_KEY } from "./JobTable";
 
 type Job = {
   id: string; title: string; company: string; location: string; remote_scope: string; employment: string;
@@ -68,7 +69,9 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 const TAB_ALIASES: Record<string, Tab> = { company: "overview", role: "overview", interview: "prep", prep: "prep", evidence: "evidence", outreach: "outreach", overview: "overview", xray: "xray", timeline: "timeline", warnings: "warnings", friction: "warnings" };
 const LS = { sel: "jobassist.ws.sel", gap: "jobassist.ws.gap", tab: "jobassist.ws.tab" };
-const WS_KEYS = [LS.sel, LS.gap, LS.tab, "jobassist.warnExpanded", "jobassist.timeline"];
+const WS_KEYS = [LS.sel, LS.gap, LS.tab, "jobassist.warnExpanded", "jobassist.timeline", "jobassist.view", WIDTHS_KEY, HIDDEN_KEY, SORT_KEY];
+const VIEW_KEY = "jobassist.view";
+const VIEW_ONCE = "jobassist.viewListDefault.v1";
 const fit1 = (n: number | null | undefined) => (n == null ? "n/a" : Number(n).toFixed(1));
 
 const api = (p: string, body?: any) =>
@@ -236,7 +239,7 @@ export default function Page() {
   const [tab, setTab] = useState<Tab>("overview");
   const [dark, setDark] = useState(false);
   const [nav, setNav] = useState<NavId>("feed");
-  const [view, setView] = useState<ViewMode>("cards");
+  const [view, setView] = useState<ViewMode>("table");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [hydrated, setHydrated] = useState(false);
@@ -244,13 +247,18 @@ export default function Page() {
   const [showReset, setShowReset] = useState(false);
   const [wsKey, setWsKey] = useState(0);
   const restoreSel = useRef<string | null>(null);
+  const tablePrefs = useJobTablePrefs();
   const selRef = useRef<Detail | null>(null);
   const jobsRef = useRef<Job[]>([]);
   const fRef = useRef({ gap: "" } as { gap: string });
+  const viewRef = useRef<ViewMode>("table");
+  const sortRef = useRef(tablePrefs.sort);
   const navRef = useRef<NavId>("feed");
   selRef.current = sel;
   jobsRef.current = jobs;
   fRef.current = f as any;
+  viewRef.current = view;
+  sortRef.current = tablePrefs.sort;
   navRef.current = nav;
 
   const visibleJobs = (() => {
@@ -290,7 +298,7 @@ export default function Page() {
       setCoach(c);
       setInspectorOpen(true);
       requestAnimationFrame(() => {
-        const el = document.querySelector(`[data-testid="job-card"][data-job-id="${CSS.escape(id)}"]`) as HTMLElement | null;
+        const el = document.querySelector(`[data-testid="job-card"][data-job-id="${CSS.escape(id)}"], [data-testid="job-row"][data-job-id="${CSS.escape(id)}"]`) as HTMLElement | null;
         if (focusCard) el?.focus({ preventScroll: true });
         const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
         const stacked = window.innerWidth < 1024;
@@ -340,7 +348,19 @@ export default function Page() {
     if (sp.get("notes") === "1") setShowNotes(true);
     if (sp.get("review") === "1") setShowReview(true);
     if (sp.get("search") === "1") setShowSearch(true);
-    if (sp.get("view") === "table") setView("table");
+    const viewParam = sp.get("view");
+    if (viewParam === "table" || viewParam === "list") setView("table");
+    else if (viewParam === "cards") setView("cards");
+    else if (!localStorage.getItem(VIEW_ONCE)) {
+      // One-time reset of a saved Cards preference so this deploy opens in list view.
+      localStorage.setItem(VIEW_ONCE, "1");
+      localStorage.setItem(VIEW_KEY, "table");
+      setView("table");
+    } else {
+      const savedView = localStorage.getItem(VIEW_KEY);
+      if (savedView === "cards" || savedView === "table") setView(savedView);
+      else setView("table");
+    }
     const savedTheme = localStorage.getItem("jobassist.theme");
     const themeParam = sp.get("theme");
     const startDark = themeParam === "dark" || (themeParam !== "light" && savedTheme === "dark");
@@ -361,6 +381,7 @@ export default function Page() {
   useEffect(() => { if (hydrated) localStorage.setItem(LS.tab, tab); }, [tab, hydrated]);
   useEffect(() => { if (hydrated) { if (f.gap) localStorage.setItem(LS.gap, f.gap); else localStorage.removeItem(LS.gap); } }, [f.gap, hydrated]);
   useEffect(() => { if (hydrated && sel?.id) localStorage.setItem(LS.sel, sel.id); }, [sel?.id, hydrated]);
+  useEffect(() => { if (hydrated) localStorage.setItem(VIEW_KEY, view); }, [view, hydrated]);
   // Screen-reader announcement on selection
   useEffect(() => { if (sel) setAnnounce(`${sel.company} selected. Fit score ${fit1(sel.fit_score)}.`); }, [sel?.id]);
 
@@ -387,14 +408,16 @@ export default function Page() {
       }
       if (showSearch || showReset) return;
       if (typing || showSettings || showGlossary) return;
-      const onCard = !!t?.closest?.('[data-testid="job-card"]');
-      if (e.key === "Enter" && onCard) {
+      const onRow = !!t?.closest?.('[data-testid="job-card"], [data-testid="job-row"]');
+      const onResize = !!t?.closest?.('.col-resizer, [role="separator"]');
+      if (e.key === "Enter" && onRow) {
         e.preventDefault();
-        const id = (t.closest('[data-testid="job-card"]') as HTMLElement).dataset.jobId;
+        const id = (t.closest('[data-testid="job-card"], [data-testid="job-row"]') as HTMLElement).dataset.jobId;
         if (id) open(id, true);
         return;
       }
-      const onControl = !!t && !onCard && (t.tagName === "BUTTON" || t.tagName === "A" || t.tagName === "SUMMARY" || t.getAttribute?.("role") === "tab");
+      if (onResize && (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Home" || e.key === "End" || e.key === "Enter" || e.key === " ")) return;
+      const onControl = !!t && !onRow && (t.tagName === "BUTTON" || t.tagName === "A" || t.tagName === "SUMMARY" || t.getAttribute?.("role") === "tab" || onResize);
       const list = visibleList();
       const cur = selRef.current;
       const idx = Math.max(0, list.findIndex(j => j.id === cur?.id));
@@ -418,10 +441,11 @@ export default function Page() {
   }, [run, showSettings, showGlossary, showSearch, showHow, showNotes, showReset, inspectorOpen, nav, jobs, sel]);
 
   const visibleList = () => {
-    const list = jobsRef.current;
+    let list = jobsRef.current;
     const n = navRef.current;
-    if (n === "queue") return list.filter(j => (j.status || "new") === "new" || j.status === "sent_to_me");
-    if (n === "saved") return list.filter(j => j.status === "interested");
+    if (n === "queue") list = list.filter(j => (j.status || "new") === "new" || j.status === "sent_to_me");
+    else if (n === "saved") list = list.filter(j => j.status === "interested");
+    if (viewRef.current === "table") list = sortJobs(list, sortRef.current);
     return list;
   };
 
@@ -487,7 +511,8 @@ export default function Page() {
     WS_KEYS.forEach(k => localStorage.removeItem(k));
     setShowReset(false);
     setF({ track: "", status: "", source: "", q: "", passed: "1", gap: "", employer: "" });
-    setTab("overview"); setNav("feed"); setInspectorOpen(true); setOpenCard(null);
+    setTab("overview"); setNav("feed"); setView("table"); setInspectorOpen(true); setOpenCard(null);
+    tablePrefs.resetWidths(); tablePrefs.resetHidden(); tablePrefs.setSort({ key: "fit", dir: "desc" });
     setWsKey(k => k + 1);
     restoreSel.current = null;
     setSel(null);
@@ -599,12 +624,6 @@ export default function Page() {
             value={nav === "queue" ? "queue" : "feed"}
             onChange={v => goNav(v as NavId)}
             options={[{ value: "feed", label: "Ranked Feed" }, { value: "queue", label: "Queue" }]}
-          />
-          <Seg
-            testId="view-layout"
-            value={view}
-            onChange={v => setView(v as ViewMode)}
-            options={[{ value: "cards", label: "Cards" }, { value: "table", label: "Table" }]}
           />
           <button type="button" className="btn ghost" data-testid="btn-search" onClick={() => setShowSearch(true)}>
             <Search size={14} /> Search <span className="kbd">⌘K</span>
@@ -733,7 +752,27 @@ export default function Page() {
             </div>
           )}
 
-          {nav !== "gaps" && <div className="filter-panel" data-testid="filter-panel">
+          {nav !== "gaps" && <div className="filter-panel feed-toolbar" data-testid="filter-panel">
+            <div className="filter-row toolbar-row" data-testid="feed-toolbar">
+              <div className="view-toggle" role="group" aria-label="Feed layout" data-testid="view-layout">
+                <button type="button" className={view === "table" ? "on" : ""} aria-pressed={view === "table"} data-testid="view-list" onClick={() => setView("table")}>List</button>
+                <button type="button" className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} data-testid="view-cards" onClick={() => setView("cards")}>Cards</button>
+              </div>
+              <label className="feed-search-label">
+                <Search size={14} aria-hidden />
+                <input type="search" className="feed-search" data-testid="feed-search" placeholder="Search title, company, or skills"
+                  value={f.q} onChange={e => setF({ ...f, q: e.target.value })} aria-label="Search jobs" />
+              </label>
+              <div className="feed-count-text" data-testid="showing-count" aria-live="polite">
+                Showing {visibleJobs.length} of {kpis.passing ?? "–"}
+              </div>
+              {view === "table" && (
+                <>
+                  <ColumnMenu prefs={tablePrefs} />
+                  <button type="button" className="btn ghost" data-testid="btn-reset-col-widths" onClick={tablePrefs.resetWidths} title="Restore the default list column widths on this device.">Reset column widths</button>
+                </>
+              )}
+            </div>
             <div className="filter-row">
               {s?.remote_only && (
                 <button type="button" className="chip filter-on active" title="From Settings: Remote US only. Click to open Settings." onClick={() => setShowSettings(true)}>Remote US</button>
@@ -773,7 +812,7 @@ export default function Page() {
                 <Download size={14} /> Export CSV
               </button>
               <button type="button" className="btn ghost" data-testid="btn-reset-filters" onClick={resetFilters} title="Clear track, employer, status, source, and gap filters. Settings (pay, remote) stay as saved.">Reset</button>
-              <button type="button" className="btn ghost" data-testid="btn-reset-workspace" onClick={() => setShowReset(true)} title="Forget the saved job, gap filter, inspector tab, open warnings and timeline filters on this device.">Reset workspace</button>
+              <button type="button" className="btn ghost" data-testid="btn-reset-workspace" onClick={() => setShowReset(true)} title="Forget the saved job, gap filter, inspector tab, open warnings, timeline filters, view, and column widths on this device.">Reset workspace</button>
             </div>
             <div className="filter-row gap-row" data-testid="gap-strip">
               <span className="gap-ribbon-label shrink-0">Top gaps across {gaps?.jobs ?? "–"} high-fit roles</span>
@@ -817,7 +856,7 @@ export default function Page() {
             <section className="feed-col">
               <div className="feed-header-row">
                 <div className="feed-count-text">
-                  {nav === "queue" ? "Review Queue" : nav === "saved" ? "Saved Roles" : "Ranked Feed"}: showing {visibleJobs.length} of {kpis.passing ?? "–"} passing roles
+                  {nav === "queue" ? "Review Queue" : nav === "saved" ? "Saved Roles" : "Ranked Feed"}
                   {f.gap ? ` · Filtered by missing skill: ${shortSkill(f.gap)}` : ""}
                 </div>
               </div>
@@ -832,7 +871,7 @@ export default function Page() {
               )}
 
               {view === "cards" && (
-                <div className="space-y-2" data-testid="job-feed" role="listbox" aria-label="Ranked opportunities">
+                <div className="space-y-2 feed-scroll" data-testid="job-feed" role="listbox" aria-label="Ranked opportunities">
                   {visibleJobs.map((j, i) => {
                     const selected = sel?.id === j.id;
                     const p = payRange(j);
@@ -883,28 +922,7 @@ export default function Page() {
               )}
 
               {view === "table" && (
-                <div className="overflow-auto" data-testid="job-table">
-                  <table className="job-table">
-                    <thead>
-                      <tr>
-                        <th>Fit</th><th>Title</th><th>Company</th><th>Pay</th><th>Match</th><th>Track</th><th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleJobs.map(j => (
-                        <tr key={j.id} className={sel?.id === j.id ? "sel" : ""} data-testid="job-row" onClick={() => open(j.id)}>
-                          <td><FitBadge score={j.fit_score || 0} size={24} animate={sel?.id === j.id} playKey={sel?.id === j.id ? j.id : `static:${j.id}`} /></td>
-                          <td><span className="font-semibold block truncate">{j.title}</span></td>
-                          <td className="co">{j.company}</td>
-                          <td><PayChip job={j} /></td>
-                          <td className="font-mono whitespace-nowrap">{j.have ?? 0}/{j.n_tools ?? "–"}</td>
-                          <td><span className={`chip ${j.track === "A+B" ? "tAB" : j.track === "B" ? "tB" : "tA"}`}>{j.track}</span></td>
-                          <td>{prettyStatus(j.status || "new")}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <JobTable jobs={visibleJobs} selectedId={sel?.id} onOpen={open} renderPay={j => <PayChip job={j} />} prefs={tablePrefs} />
               )}
             </section>
 
@@ -1030,7 +1048,7 @@ export default function Page() {
         <div className="ws-dialog-back" data-testid="reset-dialog-back" onClick={e => { if (e.target === e.currentTarget) setShowReset(false); }}>
           <div className="ws-dialog" role="alertdialog" aria-modal="true" aria-labelledby="ws-reset-h" aria-describedby="ws-reset-p" data-testid="reset-dialog">
             <h3 id="ws-reset-h">Reset workspace?</h3>
-            <p id="ws-reset-p">This forgets the saved job selection, gap filter, inspector tab, open warning cards and timeline filters on this device. Your jobs, statuses and settings are not changed.</p>
+            <p id="ws-reset-p">This forgets the saved job selection, gap filter, inspector tab, open warning cards, timeline filters, list or cards preference, and column widths on this device. Your jobs, statuses and settings are not changed.</p>
             <div className="row">
               <button type="button" className="btn ghost" autoFocus data-testid="reset-cancel" onClick={() => setShowReset(false)}>Cancel</button>
               <button type="button" className="btn primary" data-testid="reset-confirm" onClick={resetWorkspace}>Reset workspace</button>
