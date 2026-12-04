@@ -530,7 +530,11 @@ export default function Page() {
       await load();
     } finally { setBusy(""); }
   };
-  const resetDefaults = () => setForm({ min_annual: 100000, min_hourly: 50, remote_only: true, tracks: ["A", "B"], pay_unknown: "keep", watchlist: ["Addepar", "SS&C", "BlackRock", "Advent"] });
+  // Defaults come from the server's .env (GET /api/settings/defaults), so no pay figures live in this file.
+  const resetDefaults = async () => {
+    try { setForm(await api("settings/defaults")); }
+    catch { setFlash("Could not load the default settings from the server."); }
+  };
   const writeDigest = async () => {
     setBusy("Writing digest PDF…");
     try {

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from jobassist import filters as F, score as S
 
 CFG = SimpleNamespace(tracks=("A", "B"), remote_only=True, pay_unknown="keep", min_annual=100000, min_hourly=50,
-                      watchlist=(), rank_weights=None)
+                      watchlist=(), rank_weights=None, ideal_hourly=90)  # example test values, not a real person's
 TXT = "We build LLM agents in Python with RAG and OpenAI. " * 20
 
 
@@ -50,3 +50,15 @@ def test_staffing_and_stale_rank_lower():
 def test_ideal_rate_bonus():
     adj, _, _ = S.rank_adjustments(job(pay_max=110, pay_unit="hour", employment="part_time"), CFG, False)
     assert sum(a["points"] for a in adj) < 0
+
+
+def test_no_ideal_rate_bonus_when_unset():
+    cfg = SimpleNamespace(**{**vars(CFG), "ideal_hourly": None})
+    adj, _, _ = S.rank_adjustments(job(pay_max=110, pay_unit="hour", employment="part_time"), cfg, False)
+    assert not any(a["code"] == "ideal_rate" for a in adj)
+
+
+def test_top_pay_score_scales_with_the_floor():
+    hi = S.pay_score(job(pay_max=125000, pay_annual=125000), CFG)          # 1.25 x 100k floor
+    mid = S.pay_score(job(pay_max=110000, pay_annual=110000), CFG)         # meets floor only
+    assert hi == 1.0 and mid == 0.8

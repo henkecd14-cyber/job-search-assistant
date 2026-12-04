@@ -63,6 +63,13 @@ def test_parse_builds_dates_from_project_folders():
     assert "builds.txt line 1" in events[0]["source"]
 
 
+def test_build_dirs_come_from_setting():
+    from types import SimpleNamespace
+    cfg = SimpleNamespace(build_dirs="RAG prototype=/x/rag; AIS assistant=/y ;broken entry")
+    assert tl.build_dirs(cfg) == {"RAG prototype": "/x/rag", "AIS assistant": "/y"}
+    assert tl.build_dirs(SimpleNamespace(build_dirs="")) == {}
+
+
 # ---- filtering
 def test_filter_text_range_groups():
     events, _ = ev()

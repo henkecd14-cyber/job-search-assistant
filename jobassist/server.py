@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import json
 from pathlib import Path
-from .config import get_config, invalidate_settings_cache
+from .config import Config, get_config, invalidate_settings_cache
 from .db import connect, set_status, STATUSES, read_settings, write_settings, init_schema
 from . import llm, tracing, pipeline
 from .glossary import family_of, glossary_payload
@@ -376,6 +376,14 @@ def approve(run_id: str, a: ApproveIn):
 @app.get("/api/settings")
 def get_settings():
     return read_settings(_c())
+
+
+@app.get("/api/settings/defaults")
+def get_settings_defaults():
+    """Defaults from the server's environment (.env), not the saved settings. Used by Settings > Reset."""
+    c = Config()
+    return {"min_annual": c.min_annual, "min_hourly": c.min_hourly, "remote_only": c.remote_only,
+            "tracks": list(c.tracks), "pay_unknown": c.pay_unknown, "watchlist": list(c.watchlist)}
 
 
 class SettingsIn(BaseModel):

@@ -1,4 +1,5 @@
 {
+ "filter_floor": {"min_annual": 100000, "min_hourly": 50},
  "pay": [
   [
    "$95 - $100",

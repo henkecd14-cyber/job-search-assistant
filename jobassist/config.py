@@ -31,6 +31,10 @@ class Config:
     tracks: tuple = field(default_factory=lambda: tuple(t.strip() for t in _env("TRACKS", "A,B").split(",") if t.strip()))
     watchlist: tuple = field(default_factory=lambda: tuple(t.strip() for t in _env("WATCHLIST", "Addepar,SS&C,BlackRock,Advent").split(",") if t.strip()))
     rank_weights: dict | None = None
+    # optional: hourly rate that earns a small ranking bonus (unset = no bonus)
+    ideal_hourly: float | None = field(default_factory=lambda: float(v) if (v := _env("IDEAL_HOURLY", "")) else None)
+    # optional: project folders used to date profile/builds.txt entries, "Name=/path;Name=/path" (unset = none)
+    build_dirs: str = field(default_factory=lambda: _env("BUILD_DIRS", ""))
     # LLM (switchable). Default Gemini 2.5 Flash; claude / bedrock when credit/creds exist.
     llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "gemini"))     # gemini | claude | bedrock | off
     gemini_model: str = field(default_factory=lambda: _env("GEMINI_MODEL", "gemini-2.5-flash"))

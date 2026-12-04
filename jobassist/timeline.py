@@ -279,7 +279,14 @@ def _earliest_source_mtime(folder: Path):
     return datetime.fromtimestamp(best).strftime("%Y-%m-%dT%H:%M:%S") if best else None
 
 
-BUILD_DIRS = {"RAG prototype": "/workspace/rag-prototype", "AIS assistant": "/workspace/ais-assistant"}
+def build_dirs(cfg) -> dict[str, str]:
+    """Project name -> folder, from BUILD_DIRS in .env ("Name=/path;Name=/path"). Empty when unset."""
+    out = {}
+    for part in (getattr(cfg, "build_dirs", "") or "").split(";"):
+        name, sep, path = part.partition("=")
+        if sep and name.strip() and path.strip():
+            out[name.strip()] = path.strip()
+    return out
 
 
 def local_events(cfg, conn, root: Path):
@@ -356,7 +363,7 @@ def build_events(cfg, conn, root: Path | None = None):
         skipped += [f"resume (year only, no month): {s}" for s in sk]
     bp = prof / "builds.txt"
     if bp.exists():
-        dirs = {**BUILD_DIRS, "Job search assistant": str(root)}
+        dirs = {**build_dirs(cfg), "Job search assistant": str(root)}
         pd = {}
         for name, d in dirs.items():
             ts = _earliest_source_mtime(Path(d))

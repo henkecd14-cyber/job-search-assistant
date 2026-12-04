@@ -57,10 +57,11 @@ db = conn.execute("""SELECT count(*) jobs, (SELECT count(*) FROM job_sightings) 
 R["dedupe"] = {"pairs": len(cases["dedupe"]), "precision": tp / (tp + fp) if tp + fp else 1.0, "recall": tp / (tp + fn) if tp + fn else 1.0,
                "accuracy": (tp + tn) / len(cases["dedupe"]), "fail": dd_fail, "db": db}
 
-# ---------- filter ----------
+# ---------- filter (fixed example floor from cases.json, not your live settings) ----------
 f_fail = []
+fcfg = cfg.override(**cases["filter_floor"])
 for c in cases["filter"]:
-    ok, flags = filters.apply(c["job"], cfg)
+    ok, flags = filters.apply(c["job"], fcfg)
     bad_codes = [f["code"] for f in flags if f["ok"] is False]
     if ok != c["pass"] or (not c["pass"] and c.get("fail_code") not in bad_codes):
         f_fail.append({"case": c["name"], "expected": c["pass"], "got": ok, "codes": bad_codes})

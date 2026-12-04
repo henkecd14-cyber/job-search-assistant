@@ -52,7 +52,7 @@ Open [http://127.0.0.1:3010](http://127.0.0.1:3010) and sign in with the passwor
 
 ## Privacy
 
-This public repository contains **source code and synthetic sample data only**. Personal mail, hiring contacts, live job listings, screenshots of a real search, environment secrets, and internal working notes are gitignored and are not in git history.
+This public repository contains **source code and synthetic sample data only**. Personal mail, hiring contacts, live job listings, screenshots of a real search, environment secrets, and internal working notes are gitignored and are not in git history. Evaluation cases in `evals/` use made-up recruiter names and message IDs, and ranking labels refer to job-board IDs only. Pay floors in the code and `.env.example` are example values; set your own in `.env` or Settings.
 
 If you fork this project, do not commit `.env`, `.secrets/`, `fixtures/`, `profile/`, or `notes/`.
 
