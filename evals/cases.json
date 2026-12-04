@@ -41,7 +41,7 @@
    ]
   ],
   [
-   "$200k \u2013 $260k \u2022 No equity",
+   "$200k – $260k • No equity",
    [
     200000,
     260000,
@@ -430,7 +430,8 @@
     "track": "none"
    },
    "pass": false,
-   "fail_code": "employment"
+   "fail_code": "role_type",
+   "note": "Dec 4 policy: part-time allowed; still fails on role type"
   },
   {
    "name": "intern",
@@ -484,8 +485,8 @@
     "pay_unit": "year",
     "track": "A"
    },
-   "pass": false,
-   "fail_code": "remote"
+   "pass": true,
+   "note": "Dec 4 policy: kept and flagged 'check location', not dropped"
   }
  ],
  "dedupe": [

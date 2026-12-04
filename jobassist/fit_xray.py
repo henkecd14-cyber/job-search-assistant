@@ -47,14 +47,17 @@ def xray(job, fit_weights=None):
     boost = float(wl["boost"]) if wl and wl.get("boost") else 0.0
     pen_total = sum(p["points"] for p in penalties)
     unclamped = raw + pen_total + boost
-    total = round(max(0.0, min(100.0, unclamped)), 1)
+    base = round(max(0.0, min(100.0, unclamped)), 1)
+    # ranking adjustments (Dec 4): staffing agency, stale post, remote not stated, ideal-rate bonus
+    adjustments = [{"why": a["why"], "points": -float(a["points"]), "code": a.get("code")} for a in fit.get("adjustments") or []]
+    total = round(max(0.0, min(100.0, base + sum(a["points"] for a in adjustments))), 1)
     stored = job.get("fit_score")
     stored = float(stored) if stored is not None else None
     terms = [f"{r['label']} {r['weight']*100:.0f}% x {r['value_pct']:g} = {r['points']:.1f}" for r in rows]
     formula = " + ".join(terms)
     if boost:
         formula += f" + watchlist ({wl.get('term')}) {boost:+g}"
-    for p in penalties:
+    for p in penalties + adjustments:
         formula += f" {p['points']:+g} ({p['why']})"
     formula += f" = {total:g}"
     return {
@@ -64,10 +67,11 @@ def xray(job, fit_weights=None):
         "subtotal": round(raw, 2),
         "watchlist": {"term": wl.get("term"), "boost": boost} if boost else None,
         "penalties": penalties,
+        "adjustments": adjustments,
         "total": total, "stored_total": stored,
         "reconciles": stored is not None and abs(stored - total) <= 0.11,
         "clamped": unclamped != total and (unclamped < 0 or unclamped > 100),
         "formula": formula,
-        "formula_template": "100 x (0.40 tool + 0.30 resume + 0.20 track + 0.10 other) + watchlist boost - penalties",
+        "formula_template": "100 x (0.40 tool + 0.30 resume + 0.20 track + 0.10 other) + watchlist boost - penalties - ranking adjustments",
         "weights": {k: float(v) for k, v in weights.items()},
     }

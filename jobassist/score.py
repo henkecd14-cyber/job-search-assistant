@@ -37,7 +37,7 @@ def pay_score(job, cfg):
 STAFFING_NAME = re.compile(r"\b(staffing|recruit(?:ing|ment|ers)?|talent|consult(?:ing|ancy|ants)|infotech|soft(?:ware)? (?:llc|inc)|"
                            r"tech(?:nologies)? (?:llc|inc)|systems (?:llc|inc)|solutions (?:llc|inc)|global services|it services|"
                            r"beacon hill|evolutyz|select minds|altitude technology|imr soft|next step systems|xylo|nityo|techn?ipros|"
-                           r"cybercoders|insight global|teksystems|randstad|robert half|kforce|apex systems|motion recruitment)\b", re.I)
+                           r"(?:pro|exec|talent|tech|it|job|people)search|search (?:solutions|group|partners)|cybercoders|insight global|teksystems|randstad|robert half|kforce|apex systems|motion recruitment)\b", re.I)
 STAFFING_TEXT = re.compile(r"\b(our client|end client|c2c|corp[- ]to[- ]corp|w2 only|on w2|implementation partner|"
                            r"on behalf of (?:our|a) client|for one of our clients|contract[- ]to[- ]hire|h1b|visa (?:independent|sponsorship not))\b", re.I)
 
