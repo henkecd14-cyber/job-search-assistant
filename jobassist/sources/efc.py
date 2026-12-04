@@ -3,7 +3,8 @@ import json
 from ..normalize import Job, clean_text
 from .http import fetch_cached, Blocked
 
-QUERIES = ["AI engineer", "LLM", "agentic AI", "Advent Geneva", "Addepar", "Advent APX", "portfolio accounting automation python"]
+QUERIES = ["AI engineer", "LLM", "agentic AI", "Advent Geneva", "Addepar", "Advent APX", "portfolio accounting automation python",
+           "solutions engineer", "AI architect", "senior software engineer python", "fund operations", "investment operations"]
 API = "https://job-search-api.efinancialcareers.com/v1/efc/jobs/search"
 
 

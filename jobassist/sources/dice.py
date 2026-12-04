@@ -8,7 +8,10 @@ from .jsonld import parse_jobposting, job_from_jsonld
 DETAIL = re.compile(r"https?://(?:www\.)?dice\.com/job-detail/([0-9a-f-]{36})", re.I)
 # Her Dice alerts: track A (AI engineering) and track B (Geneva/APX/Addepar + automation)
 QUERIES = ["AI Engineer LLM", "Agentic AI Engineer", "Forward Deployed Engineer AI", "LangGraph",
-           "AI Automation Engineer", "Advent Geneva", "Addepar", "Advent APX"]
+           "AI Automation Engineer", "Advent Geneva", "Addepar", "Advent APX",
+           # widened Dec 4 to her real targets
+           "Solutions Engineer AI", "Solutions Architect AI", "AI Architect", "Senior Software Engineer Python",
+           "Senior AI Engineer", "Fund Operations", "Investment Operations Python"]
 
 
 def detail(cfg, uuid):

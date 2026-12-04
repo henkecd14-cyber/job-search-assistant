@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PASSWORD_FILE = Path(os.environ.get("JOB_DASHBOARD_PASSWORD_FILE") or ROOT / ".secrets" / "dashboard_password")
 COOKIE = "jobassist_auth"
 TTL_S = 30 * 24 * 3600
+SIG_LEN = 32
 PUBLIC_PATHS = {"/api/login", "/api/logout", "/api/auth/session"}
 
 # In-memory backoff only (no lockout file). Does not store the password.
@@ -50,7 +51,11 @@ def verify_token(token: str | None) -> bool:
         return False
     try:
         raw = base64.urlsafe_b64decode(token.encode("ascii"))
-        msg, sig = raw.rsplit(b".", 1)
+        # The signature is 32 random bytes and may itself contain b"." -- split by fixed length,
+        # never on the last ".", or ~1 in 9 valid tokens are rejected.
+        if len(raw) < SIG_LEN + 2 or raw[-SIG_LEN - 1:-SIG_LEN] != b".":
+            return False
+        msg, sig = raw[:-SIG_LEN - 1], raw[-SIG_LEN:]
         expected = hmac.new(_key(), msg, hashlib.sha256).digest()
         if not hmac.compare_digest(sig, expected):
             return False
@@ -69,12 +74,25 @@ def check_password(candidate: str) -> bool:
     return hmac.compare_digest(pwd.encode("utf-8"), str(candidate).strip().encode("utf-8"))
 
 
-def _too_many_failures() -> bool:
+RATE_WINDOW_S = 300
+RATE_MAX_FAILS = 8
+
+
+def too_many_failures() -> bool:
+    """True after RATE_MAX_FAILS wrong passwords within RATE_WINDOW_S (global, single user)."""
     now = time.time()
-    # keep last minute
-    recent = [t for t in _failures if now - t < 60]
+    recent = [t for t in _failures if now - t < RATE_WINDOW_S]
     _failures[:] = recent
-    return len(recent) >= 8
+    return len(recent) >= RATE_MAX_FAILS
+
+
+def retry_after_s() -> int:
+    if not _failures:
+        return 0
+    return max(1, int(RATE_WINDOW_S - (time.time() - min(_failures))))
+
+
+_too_many_failures = too_many_failures
 
 
 def record_failure() -> None:
@@ -121,8 +139,10 @@ def request_authorized(request: Request) -> bool:
     if verify_token(token):
         return True
     basic = _basic_password(request)
-    if basic is not None and check_password(basic):
-        return True
+    if basic is not None and not too_many_failures():
+        if check_password(basic):
+            return True
+        record_failure()
     return False
 
 
@@ -134,7 +154,27 @@ def unauthorized_response() -> JSONResponse:
     )
 
 
+SECURITY_HEADERS = {
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "X-Robots-Tag": "noindex, nofollow",
+}
+
+
+def _secure(resp):
+    for k, v in SECURITY_HEADERS.items():
+        resp.headers.setdefault(k, v)
+    return resp
+
+
 async def auth_middleware(request: Request, call_next):
+    return _secure(await _auth(request, call_next))
+
+
+async def _auth(request: Request, call_next):
     path = request.url.path
     if path in PUBLIC_PATHS:
         return await call_next(request)

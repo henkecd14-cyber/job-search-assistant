@@ -73,7 +73,7 @@ def build(cfg):
             if st in allowed:
                 set_status(conn, jid, st, actor="christina", note=f"review {s['run_id']}")
                 done[jid] = st
-        conn.execute("UPDATE runs SET finished_at=now(), stats=%s WHERE id=%s",
+        conn.execute("UPDATE runs SET finished_at=now(), stats=stats || %s WHERE id=%s",
                      (Jsonb({"stats": s.get("stats"), "counts": s.get("counts"), "notes": s.get("notes"),
                              "rationale": s.get("rationale"), "recorded": done}), s["run_id"]))
         return {"recorded": done}
@@ -116,7 +116,7 @@ def start(cfg=None, sources=None, mode=None, supersede=True):
     # an older run still waiting for review is superseded by this one (its shortlist is re-offered here)
     if supersede:
         conn.execute("""UPDATE runs SET finished_at=now(), stats=stats || '{"superseded": true}'::jsonb WHERE finished_at IS NULL""")
-    conn.execute("INSERT INTO runs (id) VALUES (%s)", (run_id,))
+    conn.execute("INSERT INTO runs (id, stats) VALUES (%s, %s)", (run_id, Jsonb({"mode": mode or cfg.source_mode})))
     conf = {"configurable": {"thread_id": run_id}}
     out = app.invoke({"run_id": run_id, "sources": sources, "mode": mode}, conf)
     return _pack(app, conf, out, run_id)

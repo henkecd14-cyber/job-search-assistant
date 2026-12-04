@@ -34,7 +34,69 @@ def pay_score(job, cfg):
     return 1.0 if pa >= cfg.min_annual * 1.25 else 0.8 if pa >= cfg.min_annual else 0.0
 
 
-def retotal(fit, job, cfg):
+STAFFING_NAME = re.compile(r"\b(staffing|recruit(?:ing|ment|ers)?|talent|consult(?:ing|ancy|ants)|infotech|soft(?:ware)? (?:llc|inc)|"
+                           r"tech(?:nologies)? (?:llc|inc)|systems (?:llc|inc)|solutions (?:llc|inc)|global services|it services|"
+                           r"beacon hill|evolutyz|select minds|altitude technology|imr soft|next step systems|xylo|nityo|techn?ipros|"
+                           r"cybercoders|insight global|teksystems|randstad|robert half|kforce|apex systems|motion recruitment)\b", re.I)
+STAFFING_TEXT = re.compile(r"\b(our client|end client|c2c|corp[- ]to[- ]corp|w2 only|on w2|implementation partner|"
+                           r"on behalf of (?:our|a) client|for one of our clients|contract[- ]to[- ]hire|h1b|visa (?:independent|sponsorship not))\b", re.I)
+
+
+def staffing_guess(job, profile_flag=None):
+    """True/False/None. Company profile wins; else name / posting cues typical of agency or vendor listings."""
+    if profile_flag:
+        return True
+    name = job.get("company") or ""
+    text = (job.get("description") or "")[:6000]
+    if STAFFING_NAME.search(name):
+        return True
+    if len(STAFFING_TEXT.findall(text)) >= 2 or (job.get("employment") == "contract" and STAFFING_TEXT.search(text)):
+        return True
+    return False if profile_flag is False else None
+
+
+def _age_days(job, now=None):
+    from datetime import datetime, timezone, date
+    pa = job.get("posted_at")
+    if not pa:
+        return None
+    if isinstance(pa, str):
+        try:
+            pa = datetime.fromisoformat(pa[:19].replace("Z", "")) if "T" in pa else datetime.fromisoformat(pa[:10])
+        except ValueError:
+            return None
+    if isinstance(pa, date) and not isinstance(pa, datetime):
+        pa = datetime(pa.year, pa.month, pa.day)
+    if pa.tzinfo is None:
+        pa = pa.replace(tzinfo=timezone.utc)
+    return max(0, ((now or datetime.now(timezone.utc)) - pa).days)
+
+
+def rank_adjustments(job, cfg, is_staffing=None):
+    """Ranking tweaks applied after the 0-100 fit (shown in the Fit tab):
+    direct employers above staffing agencies, stale posts down, unknown remote slightly down,
+    and an optional ideal hourly rate (IDEAL_HOURLY) slightly up. Returns [{why, points}] where points > 0 subtract."""
+    adj = []
+    staff = staffing_guess(job, is_staffing)
+    if staff:
+        adj.append({"why": "staffing agency / vendor listing (direct employers rank first)", "points": 7, "code": "staffing"})
+    age = _age_days(job)
+    if age is not None:
+        if age > 90:
+            adj.append({"why": f"posted {age} days ago: probably closed", "points": 10, "code": "stale"})
+        elif age > 60:
+            adj.append({"why": f"posted {age} days ago: may be closed", "points": 6, "code": "stale"})
+        elif age > 30:
+            adj.append({"why": f"posted {age} days ago", "points": 2, "code": "aging"})
+    if (job.get("remote_scope") or "unknown") == "unknown":
+        adj.append({"why": "remote not stated: check location", "points": 3, "code": "remote_unknown"})
+    if job.get("pay_unit") == "hour" and job.get("pay_max") is not None and getattr(cfg, "ideal_hourly", None) and float(job["pay_max"]) >= cfg.ideal_hourly:
+        pts = -4 if job.get("employment") in ("part_time", "contract") else -2
+        adj.append({"why": "At or above your ideal hourly rate" + (" and part-time/contract" if pts == -4 else ""), "points": pts, "code": "ideal_rate"})
+    return adj, staff, age
+
+
+def retotal(fit, job, cfg, is_staffing=None):
     """Recompute the 0-100 total after a settings change (pay component may move; others stay)."""
     comps = dict((fit or {}).get("components") or {})
     if "skills" not in comps:
@@ -46,8 +108,14 @@ def retotal(fit, job, cfg):
                  + weights["title"] * comps["title"] + weights["pay"] * pay_s)
     penalties = sum(p["points"] for p in (fit or {}).get("penalties") or [])
     boost, hit = watchlist_boost(job.get("company"), getattr(cfg, "watchlist", ()))
-    total = round(max(0.0, min(100.0, raw - penalties + boost)), 1)
+    adj, staff, age = rank_adjustments(job, cfg, is_staffing)
+    base = round(max(0.0, min(100.0, raw - penalties + boost)), 1)
+    total = round(max(0.0, min(100.0, base - sum(a["points"] for a in adj))), 1)
     out = dict(fit)
+    out["base_total"] = base
+    out["adjustments"] = adj
+    out["staffing"] = staff
+    out["age_days"] = age
     out["components"] = comps
     out["weights"] = weights
     out["watchlist"] = {"term": hit, "boost": boost} if hit else None
@@ -146,8 +214,9 @@ def score_job(job, prof, cfg, jd_vec=None):
     track = job.get("track") or "none"
     if track in ("A", "A+B"):
         strong = re.search(r"\b(ai|llm|genai|gen ai|agentic|forward deploy(?:ed|ment)|fde|applied ai|ai automation|ai solutions)\b", t)
-        title_s = 1.0 if strong else 0.7
-        if re.search(r"\b(test|qa|quality|sdet|security|appsec|app sec|sales|support)\b", t):
+        solutions = re.search(r"\b(solutions? (?:engineer|architect|consultant)|sales engineer|customer engineer|architect)\b", t)
+        title_s = 1.0 if strong else 0.85 if solutions else 0.7
+        if re.search(r"\b(test|qa|quality|sdet|security|appsec|app sec|sales(?! engineer)|support)\b", t):
             title_s -= 0.4          # adjacent role family, not her target
     elif track == "B":
         title_s = 0.9 if re.search(r"engineer|developer|automation|architect|implementation|integration", t) else 0.6
@@ -156,7 +225,7 @@ def score_job(job, prof, cfg, jd_vec=None):
     # pay
     pay_s = pay_score(job, cfg)
     penalties = []
-    if re.search(r"\b(security clearance|ts/sci|top secret|secret clearance|active clearance|public trust)\b", text, re.I):
+    if re.search(r"\b(security clearance|ts/sci|top secret|secret clearance|active clearance|public trust)\b", text + " " + t, re.I):
         penalties.append(("clearance required", 25))
     if re.search(r"\b(intern|junior|entry[- ]level|new grad)\b", t):
         penalties.append(("junior level", 15))

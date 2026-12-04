@@ -24,7 +24,7 @@ from .company_card import build_company_card
 from .auth import (
     auth_middleware, check_password, issue_token, set_session_cookie,
     clear_session_cookie, request_authorized, record_failure,
-    password_configured,
+    password_configured, too_many_failures, retry_after_s,
 )
 from .owner import owner
 
@@ -73,6 +73,9 @@ def _summary(r, staffing=None, contacts=None, contacted=None):
     rat = fit.get("rationale") or {}
     key = norm_company(r["company"] or "")
     is_staffing = None if not staffing or key not in staffing else staffing[key]
+    if fit.get("staffing") is not None:   # company profile OR agency cues in the name / posting
+        is_staffing = bool(fit["staffing"])
+    adj = fit.get("adjustments") or []
     contact = (contacts or {}).get(r["id"]) or {}
     return {"id": r["id"], "title": r["title"], "company": r["company"], "location": r["location"], "remote_scope": r["remote_scope"],
             "employment": r["employment"], "pay_min": _num(r["pay_min"]), "pay_max": _num(r["pay_max"]), "pay_unit": r["pay_unit"],
@@ -84,7 +87,12 @@ def _summary(r, staffing=None, contacts=None, contacted=None):
             "found_at": str(r["first_seen"] or "")[:10] if r.get("first_seen") else None,
             "have": fit.get("have"), "partial": fit.get("partial"), "gap": fit.get("gap"), "verdict": rat.get("verdict"),
             "sent_to_me": (r.get("raw") or {}).get("sent_to_me", False),
-            "flags": [f["msg"] for f in r["filter_flags"] if f["ok"] is not True],
+            "flags": [f["msg"] for f in r["filter_flags"] if f["ok"] is not True]
+                     + [a["why"] for a in adj if a.get("code") == "stale"],
+            "age_days": fit.get("age_days"),
+            "stale": any(a.get("code") == "stale" for a in adj),
+            "rank_adjustments": adj,
+            "base_score": fit.get("base_total"),
             "on_watchlist": bool(r.get("on_watchlist")),
             "watchlist_boost": ((fit.get("watchlist") or {}).get("boost") if r.get("on_watchlist") else None),
             "watchlist_term": ((fit.get("watchlist") or {}).get("term") if r.get("on_watchlist") else None),
@@ -131,11 +139,25 @@ class LoginIn(BaseModel):
     password: str
 
 
+def _last_fetch(c):
+    """Most recent LIVE fetch (eval / re-score runs are not fetches)."""
+    try:
+        r = c.execute("SELECT id, started_at, finished_at FROM runs WHERE stats->>'mode' = 'live' ORDER BY started_at DESC LIMIT 1").fetchone()
+    except Exception:
+        return None
+    sched = Path(__file__).resolve().parents[1] / "state" / "last_daily_fetch"
+    return {"id": r["id"], "started_at": str(r["started_at"]), "finished_at": str(r["finished_at"]) if r["finished_at"] else None,
+            "scheduled_daily": sched.exists()} if r else {"id": None, "scheduled_daily": sched.exists()}
+
+
 @app.post("/api/login")
 def api_login(body: LoginIn, request: Request):
     """Set a session cookie. Does not send mail or expose job data."""
     if not password_configured():
         raise HTTPException(503, "Dashboard password is not configured.")
+    if too_many_failures():
+        return JSONResponse({"detail": "Too many wrong passwords. Try again in a few minutes."},
+                            status_code=429, headers={"Retry-After": str(retry_after_s()), "Cache-Control": "no-store"})
     if not check_password(body.password or ""):
         record_failure()
         raise HTTPException(401, "Incorrect password")
@@ -216,6 +238,7 @@ def health():
             "graph_store": cfg.graph_store, "filters": settings, "kpis": {**{k: kpis[k] for k in ("new_today", "passing", "interested", "awaiting")}, "scanned": n["jobs"]},
             "quality": quality,
             "last_run": {"id": last["id"], "started_at": str(last["started_at"]), "finished_at": str(last["finished_at"]) if last.get("finished_at") else None, "finished": bool(last["finished_at"])} if last else None,
+            "last_fetch": _last_fetch(c),
             "statuses": STATUSES}
 
 

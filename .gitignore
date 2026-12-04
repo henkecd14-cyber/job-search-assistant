@@ -43,3 +43,7 @@ guide-src/
 /Job_*.png
 /Job_Search_*.png
 design/nlm_prototype/
+
+# Vercel link metadata
+web/.vercel/
+.vercel/

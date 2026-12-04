@@ -152,7 +152,7 @@ export function locationOf(j: any): string {
   if (scope === "global") return "Remote (global)";
   if (scope === "non_us") return "Remote (non-US)";
   if (scope === "onsite") return j.location ? `On-site · ${j.location}` : "On-site";
-  return (j.location || "").trim() || "—";
+  return (j.location || "").trim() ? `${j.location.trim()} · check location` : "Remote not stated: check location";
 }
 
 /** Compact posted date from a real stored value only. Never invents a date. */
@@ -526,12 +526,14 @@ export function JobTable({
             const match = nTools ? `${j.have ?? 0}/${nTools}` : `${j.have ?? 0}/–`;
             const cells: Record<ColId, { node: ReactNode; full: string }> = {
               fit: { node: <FitBadge score={j.fit_score || 0} size={24} animate={selected} playKey={selected ? j.id : `static:${j.id}`} />, full: String(j.fit_score ?? "") },
-              title: { node: j.title, full: j.title },
+              title: { node: <>{j.stale && <span className="chip flag" style={{ marginRight: 4 }} title={`Posted ${j.age_days} days ago: may be closed`}>Stale</span>}{j.title}</>,
+                       full: j.stale ? `${j.title} (posted ${j.age_days} days ago: may be closed)` : j.title },
               company: { node: (
                 <CompanyHover company={j.company} card={companies?.[j.company]} onView={onViewCompany ? () => onViewCompany(j.id) : undefined}>
+                  {j.is_staffing === true && <span className="chip staffing" style={{ marginRight: 4 }} title="Staffing agency or vendor listing. Direct employers rank higher.">Agency</span>}
                   {j.company}
                 </CompanyHover>
-              ), full: j.company },
+              ), full: j.is_staffing === true ? `${j.company} (staffing agency / vendor)` : j.company },
               pay: { node: renderPay(j), full: "" },
               location: { node: locationOf(j), full: locationOf(j) },
               posted: { node: postedOf(j).label, full: postedOf(j).full },

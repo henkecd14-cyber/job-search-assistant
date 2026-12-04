@@ -76,6 +76,10 @@ def process(conn, cfg, raw_jobs):
     estimates = enhance.apply_pay_estimates(conn)
     conn.execute("UPDATE jobs SET on_watchlist = (fit->'watchlist' IS NOT NULL AND fit->'watchlist' != 'null'::jsonb)")
     stored["estimates"] = estimates
+    try:
+        stored["refilter"] = refilter(conn, cfg)   # staffing / age / remote-unknown ranking for every job
+    except Exception as e:
+        stored["refilter"] = {"error": str(e)[:200]}
     return {"raw": len(recs), "unique": len(merged), "duplicates_merged": len(recs) - len(merged),
             "passed": sum(1 for m in merged if m["filter_pass"]), "stored_new": stored["new"], "updated": stored["updated"],
             "by_source": _count(recs, "source"), "track": _count([m for m in merged if m["filter_pass"]], "track")}
@@ -163,17 +167,26 @@ def refilter(conn, cfg):
     Does not fetch sources, does not call the LLM, and does not change tracker statuses."""
     from psycopg.types.json import Jsonb
     from . import score as S
+    from .normalize import norm_company
     rows = conn.execute("SELECT * FROM jobs").fetchall()
+    try:
+        staffing = {x["company_key"]: x["is_staffing"] for x in conn.execute("SELECT company_key, is_staffing FROM company_profiles").fetchall()}
+    except Exception:
+        staffing = {}
     before = sum(1 for r in rows if r["filter_pass"])
     changed = added = dropped = 0
     for r in rows:
         job = dict(r)
+        track = filters.classify_track(job["title"], job.get("description") or "")
+        if track != r["track"]:
+            conn.execute("UPDATE jobs SET track=%s WHERE id=%s", (track, r["id"]))
+            job["track"] = track
         ok, flags = filters.apply(job, cfg)
-        fit, total = S.retotal(r["fit"] or {}, job, cfg)
+        fit, total = S.retotal(r["fit"] or {}, job, cfg, staffing.get(norm_company(job.get("company") or "")))
         score_val = total if total is not None else r["fit_score"]
         hit = (fit or {}).get("watchlist")
         watched = bool(hit)
-        if ok != r["filter_pass"] or flags != r["filter_flags"] or (total is not None and total != r["fit_score"]) or watched != bool(r.get("on_watchlist")):
+        if ok != r["filter_pass"] or flags != r["filter_flags"] or (total is not None and total != r["fit_score"]) or watched != bool(r.get("on_watchlist")) or fit != (r["fit"] or {}):
             conn.execute(
                 "UPDATE jobs SET filter_pass=%s, filter_flags=%s, fit=%s, fit_score=COALESCE(%s, fit_score), on_watchlist=%s WHERE id=%s",
                 (ok, Jsonb(flags), Jsonb(fit), score_val, watched, r["id"]),

@@ -597,6 +597,7 @@ export default function Page() {
     { key: "semantic", name: "Resume Similarity", help: FIT_HELP.semantic },
     { key: "title", name: "Track Relevance", help: FIT_HELP.title },
   ].map(x => ({ ...x, pct: componentPct(fit, x.key) }));
+  const lastFetchAt = formatWhen((health as any)?.last_fetch?.finished_at || (health as any)?.last_fetch?.started_at);
   const lastAt = formatWhen(health?.last_run?.finished_at || health?.last_run?.started_at);
   const searchHits = (showSearch ? jobs : []).filter(j => {
     const q = searchQ.trim().toLowerCase();
@@ -669,7 +670,7 @@ export default function Page() {
                     </button>
                   )}
                   <div className={`col-menu-item sync-line ${health?.last_run && !health.last_run.finished ? "warn" : ""}`} data-testid="sync-status">
-                    <span>{lastAt ? `Last run ${lastAt}` : "No runs yet"}</span>
+                    <span title="Fetch runs automatically every day after 7:00 AM ET. Re-score and test runs are not fetches.">{lastFetchAt ? `Last fetched ${lastFetchAt} · daily 7 AM` : lastAt ? `Last run ${lastAt} (no live fetch logged yet)` : "No runs yet"}</span>
                     <button type="button" className="btn ghost" disabled={!!busy} onClick={() => { setChromeMenu(false); startRun("live"); }}>Retry</button>
                   </div>
                   <button type="button" className="col-menu-item" data-testid="btn-quality" onClick={() => { setShowNotes(v => !v); }}>

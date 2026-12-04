@@ -4,7 +4,8 @@ import html, re
 from ..normalize import Job, clean_text
 from .http import fetch_cached, Blocked
 
-QUERIES = ["agentic ai engineer", "forward deployed engineer", "ai solutions architect", "AI Automation Engineer", "Advent Geneva"]
+QUERIES = ["agentic ai engineer", "forward deployed engineer", "ai solutions architect", "AI Automation Engineer", "Advent Geneva",
+           "solutions engineer AI", "AI architect", "senior software engineer python", "fund operations"]
 
 
 def parse(html_text):
