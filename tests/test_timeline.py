@@ -15,11 +15,11 @@ PROFESSIONAL EXPERIENCE
 CREA Consulting Inc.                                                                             June 2025 \u2013 Present
 AI Engineer & Agentic Automation Developer                                                       Troy, NY (Remote)
 \u2022   Architected agentic pipelines (Python, Claude, GPT-
-    4o, MCP), cutting workflow time by up to 85%.
+    4o, MCP) for operational workflow automation.
 \u2022   Built Vision-LLM OCR pipelines, saving "hours", per week.
 
 Themis Technology                                                                             May 2017 \u2013 March 2019
-Senior FinTech Integration Engineer                                                 New York, NY
+Technical Business Analyst                                                          New York, NY
 \u2022   Engineered migrations across Advent Geneva, APX, Addepar with SQL.
 
 EARLY CAREER HISTORY

@@ -58,7 +58,7 @@
     },
     "Vision-LLM / OCR": {
       "blurb": "Using vision models and OCR to turn PDFs, scans, and screenshots into structured data.",
-      "why": "You already built Vision-LLM extraction pipelines that cut onboarding to minutes \u2014 a strong proof point."
+      "why": "You already built Vision-LLM and OCR document extraction pipelines \u2014 a strong proof point."
     },
     "LangSmith / observability": {
       "blurb": "Tracing and monitoring for LLM apps (LangSmith, Langfuse, and similar) so you can debug runs.",
@@ -200,7 +200,7 @@
     },
     "AI Engineer": {
       "day_to_day": "A broad applied role: you build LLM features, agents, and data/tool integrations, and you own them past the prototype. The exact mix varies by company.",
-      "maps": "Strong fit \u2014 this is the title on your resume. Lean on shipped agentic systems, MCP, and measurable time savings (up to 85%) as proof."
+      "maps": "Strong fit \u2014 this is the title on your resume. Lean on shipped agentic systems, MCP, and end-to-end workflow automation as proof."
     },
     "Machine Learning Engineer": {
       "day_to_day": "Often closer to model training, data pipelines, and production ML systems than to prompt-and-agent work \u2014 though some teams use the title for applied LLM engineering.",
@@ -216,7 +216,7 @@
     },
     "AI Automation Engineer": {
       "day_to_day": "You replace manual workflows with scripts, agents, and RPA \u2014 often on top of existing business systems rather than a green-field model lab.",
-      "maps": "Strong fit. Python, Playwright, ETL, and measurable workflow cuts are the center of your recent work."
+      "maps": "Strong fit. Python, Playwright, ETL, and operational workflow automation are the center of your recent work."
     },
     "AI Application Engineer": {
       "day_to_day": "You build the product surface of an AI feature \u2014 APIs, UX hooks, evaluation, and the path into production \u2014 usually on a defined application.",
@@ -264,7 +264,7 @@
     },
     "Geneva / Portfolio Consultant": {
       "day_to_day": "You implement, configure, or operate Advent Geneva or related portfolio-accounting systems, including conversions and reconciliations.",
-      "maps": "Very strong domain fit \u2014 you are Geneva-certified with 50+ implementations. Prefer roles that also use your AI/automation edge, not only classic BA work."
+      "maps": "Very strong domain fit \u2014 you are Advent-certified with 50+ implementations and projects across Geneva, APX, and Axys. Prefer roles that also use your AI/automation edge, not only classic BA work."
     },
     "Financial Data Consultant": {
       "day_to_day": "You help firms get investment or accounting data clean, connected, and reported \u2014 often as a vendor consultant or integrator.",

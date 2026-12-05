@@ -346,7 +346,7 @@ Return JSON with:
   "ask_them": ["questions she should ask them, 5-7, specific to this role and company"],
   "red_flags": ["things to probe, 3-6"]
 }}
-STAR talking points must be grounded in the provided background (real metrics only if they appear there, e.g. 85% time cut, 50+ implementations, $20,000+ deployments). If a company fact is missing, say so rather than guessing.
+STAR talking points must be grounded in the provided background (cite only metrics that explicitly appear in the provided lines). If a company fact is missing, say so rather than guessing.
 """
 
 OUTREACH_SYS = f"""You write outreach drafts for {OWNER} ({OWNER_EMAIL}, {OWNER_PLACE}).
@@ -518,7 +518,7 @@ Hard rules for factual claims:
 - Her LLM stack in the builds is Gemini with a Claude fallback. Do not say she or the app uses OpenAI or GPT-4o.
 - AWS Bedrock is wired but untested. Do not describe it as production or tested.
 - Do not use the words guaranteed, non-hallucinatory, or hybrid search.
-- Only quote a percentage if it appears in the provided lines, and keep its qualifier (resume says "up to 85%").
+- Only quote a percentage if it appears in the provided lines, and preserve any qualifier (such as "up to").
 - Only name a company she worked with if it appears in the provided lines. Quote pay only if given below, exactly.
 - Describe grounding as "cites the source chunks it used", never as hallucination-free.
 Return JSON: {{"subject": "subject line, or empty string for a LinkedIn note", "body": "the message text"}}

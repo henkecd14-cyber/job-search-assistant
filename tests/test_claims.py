@@ -7,10 +7,10 @@ from jobassist import claims
 from jobassist.fit_xray import xray
 
 PROFILE = """\
-Systems (50+ implementations across Advent Geneva, APX, Axys, Addepar, SS&C Recon, and Salesforce). cutting workflow times by up to 85%
+Systems (50+ implementations and projects across Advent Geneva, APX, and Axys). Synthetic test fixture: cutting batch runtime by up to 35%.
 Engineered end-to-end portfolio accounting data migrations and API/ETL integrations across Advent
 Geneva, APX, Addepar, Salesforce, and Junxure for institutional asset managers.
-Architected production Agentic AI (Python, Claude, GPT-4o, Gemini, MCP) delivering reconciliation engines valued at $20,000+ per client.
+Architected production Agentic AI (Python, Claude, GPT-4o, Gemini, MCP) delivering reconciliation engines (synthetic fixture budget $12,000).
 RAG prototype: Postgres + pgvector hybrid search (vector + keyword, RRF).
 Gemini in use; Claude, Grok and AWS Bedrock wired but Bedrock untested without AWS credentials.
 """
@@ -40,10 +40,10 @@ def test_openai_gpt4o_flagged():
     assert status("I use Gemini and Claude", "gpt4o_openai")["status"] == "pass"
 
 
-def test_percent_uncited_flagged_and_85_needs_up_to():
+def test_percent_uncited_flagged_and_qualifier_preserved():
     assert status("This cut errors by 40%.", "percentages")["status"] == "flag"
-    assert status("cutting workflow time by up to 85%", "percentages")["status"] == "pass"
-    f = status("cutting workflow time by 85%", "percentages")
+    assert status("cutting batch runtime by up to 35%", "percentages")["status"] == "pass"
+    f = status("cutting batch runtime by 35%", "percentages")
     assert f["status"] == "flag" and "up to" in f["note"]
     assert status("a 12.5 percent gain", "percentages")["status"] == "flag"
     assert status("no numbers here", "percentages")["status"] == "pass"
@@ -97,7 +97,7 @@ def test_dollars_match_job_pay():
     assert status("$188,000 to $235,000", "dollar_figures")["status"] == "pass"
     assert status("I would want $300k.", "dollar_figures")["status"] == "flag"
     assert status("$250,000", "dollar_figures")["status"] == "flag"
-    r = status("reconciliation engines valued at $20,000+", "dollar_figures")
+    r = status("reconciliation engines on a $12,000 budget", "dollar_figures")
     assert r["status"] == "pass" and "resume" in r["note"]
 
 
@@ -117,7 +117,7 @@ def test_summary_and_determinism():
 
 
 def test_prototype_claims_all_caught():
-    t = ("I did Addepar integrations with 85% efficiency using GPT-4o hybrid search. "
+    t = ("I did Addepar integrations with 42% efficiency using GPT-4o hybrid search. "
          "Bedrock is production-ready. Guaranteed non-hallucinatory. $999k.")
     flagged = set(claims.summary(claims.audit(t, JOB, ""))["flagged_rules"])
     assert flagged == set(claims.RULE_LABELS)

@@ -84,15 +84,16 @@ def profile_percentages(profile_text):
 
 def rule_percentages(text, job, profile_text):
     known = profile_percentages(profile_text)
+    up_to_known = {_norm_num(n) for n in re.findall(r"\bup\s+to\s+(\d+(?:\.\d+)?)\s?%", profile_text or "", re.I)}
     ms, notes = [], []
     for x in _PCT.finditer(text):
         n = _norm_num(x.group(1))
         before = text[max(0, x.start() - 12):x.start()].lower()
         if n not in known:
             ms.append(_m(x))
-        elif n == "85" and "up to" not in before:
-            ms.append(_m(x))   # resume says "up to 85%"; the qualifier was dropped
-            notes.append("Resume says 'up to 85%'. Keep the 'up to'.")
+        elif n in up_to_known and "up to" not in before:
+            ms.append(_m(x))   # resume qualifies this percentage with "up to"; the qualifier was dropped
+            notes.append(f"Resume says 'up to {n}%'. Keep the 'up to'.")
         elif n in known:
             line = _line_with(profile_text, f"{n}%", 30)
             if line:
